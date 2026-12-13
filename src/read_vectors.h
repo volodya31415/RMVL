@@ -62,7 +62,7 @@ for(i=0;i<xlength(offsets);i++) {
 				warning("CSTRING is too long, truncated to 1<<30");
 				len=1L<<30;
 				}
-			if(mvl_string_is_na(mvl_vector_data_uint8(vec), len))
+			if(mvl_string_is_na((char *)mvl_vector_data_uint8(vec), len))
 				SET_STRING_ELT(v, 0, NA_STRING);
 				else
 				SET_STRING_ELT(v, 0, mkCharLenU(mvl_vector_data_uint8(vec), len));

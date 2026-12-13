@@ -955,6 +955,7 @@ for(i=0;i<xlength(offsets);i++) {
 		case LIBMVL_VECTOR_INT64:
 		case LIBMVL_VECTOR_DOUBLE:
 		case LIBMVL_VECTOR_OFFSET64:
+		case LIBMVL_VECTOR_CHECKSUM:
 			d_ans[i]=mvl_vector_length(vec)*8.0;
 			break;
 		case LIBMVL_PACKED_LIST64:
