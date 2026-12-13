@@ -175,6 +175,8 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 			} else {
 			if(inherits(x, "MVL_OFFSET")) type<-100
 				else
+			if(inherits(x, "integer64")) type<-10002
+				else
 				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
 			}
 		}
@@ -196,10 +198,14 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 		if(is.null(type) && inherits(L[[1]], "MVL_OBJECT")) {
 			type<-mvl_object_stats(L[[1]])[["type"]]
 			if(type==102)type<-10000
+				else
+			if(type==100 && mvl_inherits(L[[1]], "character"))type<-10003
 			}
 		if(is.null(type)) {
 			# TODO: for now this is meant to work with primitive vectors
 			if(inherits(L[[1]], "MVL_OFFSET")) type<-100
+				else
+			if(inherits(L[[1]], "integer64")) type<-10002
 				else
 				type<-switch(typeof(L[[1]]), double=5, integer=2, character=10000, logical=1, raw=1, -1)
 			}
@@ -257,6 +263,8 @@ mvl_start_write_vector<-function(MVLHANDLE, x, expected.length=NULL, name=NULL) 
 				stop("Malformed MVL_OBJECT")
 			} else {
 			if(inherits(x, "MVL_OFFSET")) type<-100
+				else
+			if(inherits(x, "integer64")) type<-10002
 				else
 				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
 			}
@@ -1030,7 +1038,7 @@ mvl_write_object<-function(MVLHANDLE, x, name=NULL, drop.rownames=FALSE) {
 	#cat("Writing", class(x), typeof(x), "\n")
 	metadata<-mvl_write_object_metadata(MVLHANDLE, x, drop.rownames=drop.rownames)
 	
-	if(inherits(x, c("numeric", "character", "integer", "factor", "raw", "array", "matrix", "logical", "MVL_OBJECT", "Date", "MVL_R_SERIALIZED"))) {
+	if(inherits(x, c("numeric", "character", "integer", "integer64", "factor", "raw", "array", "matrix", "logical", "MVL_OBJECT", "Date", "MVL_R_SERIALIZED"))) {
 		offset<-mvl_write_vector(MVLHANDLE, x, metadata)
 		if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 		return(invisible(offset))
@@ -1126,7 +1134,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		}
 	
 	
-	if(any(cl %in% c("numeric", "character", "integer", "factor", "raw", "array", "matrix", "logical", "Date"))) {
+	if(any(cl %in% c("numeric", "character", "integer", "integer64", "factor", "raw", "array", "matrix", "logical", "Date"))) {
 		dims_new<-dim(L[[1]])
 		if(!is.null(dims_new)) {
 			if(length(dims_new)>1) {
@@ -1172,6 +1180,8 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 	
 mvl_flatten_string<-function(v) {
 	if(is.character(v))return(v)
+	return(unlist(mvl2R(v)))
+
 	return(unlist(lapply(v, function(x){return(x[[1]])})))
 	}
 
@@ -1211,7 +1221,8 @@ mvl_object_stats<-function(MVLHANDLE, offset=NULL, scan=FALSE) {
 	L<-list(handle=mh[["handle"]], 
 		offset=offset, 
 		metadata_offset=.Call(read_metadata, mh[["handle"]], offset),
-		length=.Call(read_lengths, mh[["handle"]], offset), 
+		length=.Call(read_lengths, mh[["handle"]], offset),
+		storage_size=.Call(read_storage_size, mh[["handle"]], offset),
 		type=.Call(read_types, mh[["handle"]], offset), 
 		data_pointer=.Call(get_vector_data_ptr, mh[["handle"]], offset)
 		)
@@ -1251,10 +1262,10 @@ make_mvl_object<-function(MVLHANDLE, offset) {
 	if(any(object_class=="MVL_INDEX")) {
 		L[["bracket_dispatch"]]<-3
 		} else 
-	if(is.null(object_class) && length(L[["metadata"]][["dim"]])>1) {
+	if((is.null(object_class) || any(object_class=="integer64")) && length(L[["metadata"]][["dim"]])>1) {
 		L[["bracket_dispatch"]]<-2
 		} else
-	if(is.null(object_class) || any(object_class=="list")) {
+	if(is.null(object_class) || any(object_class=="list") || any(object_class=="integer64")) {
 		L[["bracket_dispatch"]]<-3
 		} else
 		L[["bracket_dispatch"]]<-0
@@ -1263,7 +1274,7 @@ make_mvl_object<-function(MVLHANDLE, offset) {
 	return(L)
 	}
 	
-mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE, ref=FALSE) {
+mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE, integer64=TRUE, ref=FALSE) {
 	if(!inherits(MVLHANDLE, "MVL") && !inherits(MVLHANDLE, "MVL_OBJECT")) stop("not an MVL object")
 	if(!inherits(offset, "MVL_OFFSET"))stop("not an MVL offset")
 	if(is.na(offset))return(NA)
@@ -1281,10 +1292,16 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 		if(raw) 
 			vec<-.Call(read_vectors_raw, mh[["handle"]], offset)[[1]]
 			else
+		if(integer64)
+			vec<-.Call(read_vectors_int64, mh[["handle"]], offset)[[1]]
+		else
 			vec<-.Call(read_vectors, mh[["handle"]], offset)[[1]]
 		} else {
 		if(raw)
 			vec<-.Call(read_vectors_idx_raw2, mh[["handle"]], offset, idx[[1]])[[1]]
+			else
+		if(integer64)
+			vec<-.Call(read_vectors_idx3_int64, mh[["handle"]], offset, idx[[1]])[[1]]
 			else
 			vec<-.Call(read_vectors_idx3, mh[["handle"]], offset, idx[[1]])[[1]]
 		}
@@ -1305,9 +1322,9 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 				return(unserialize(vec))
 				}
 	
-			if(any(cl=="factor") || any(cl=="character")) {
+			if(any(cl=="factor") || any(cl=="character") || any(metadata[["MVL_TYPE"]]==10003)) {
 				vec<-mvl_flatten_string(vec)
-				if(cl=="factor")vec<-as.factor(vec)
+				if(any(cl=="factor"))vec<-as.factor(vec)
 				}
 			if(!any(cl %in% c("data.frame")) && !is.null(metadata[["dim"]]))dim(vec)<-metadata[["dim"]]
 			if(any(cl=="logical")) {
@@ -1317,6 +1334,9 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 				}
 			#if(cl=="data.frame" && any(unlist(lapply(vec, class))=="MVL_OBJECT"))cl<-"MVL_OBJECT"
 			class(vec)<-cl
+			} else
+		if(any(metadata[["MVL_TYPE"]]==10003)) {
+			vec<-mvl_flatten_string(vec)
 			}
 		if(!is.null(metadata[["names"]]))names(vec)<-mvl_flatten_string(metadata[["names"]])
 		rn<-metadata[["rownames"]]
@@ -1584,11 +1604,12 @@ mvl2R<-function(obj, raw=FALSE) {
 #' @param drop - whether to drop dimensionality, such as done with R array or data frames
 #' @param raw - request to return data in raw format when it does not map exactly to R data types. 
 #' @param recurse - force recursive conversion to pure R objects. 
+#' @param integer64 - use "integer64" class for reading 64 bit integers, as opposed to converting them to double with a warning. Also see package "bit64".
 #' @param ref - always return an MVL_OBJECT
 #' @return Stored object
 #' @export [.MVL_OBJECT
 #' @export
-`[.MVL_OBJECT`<-function(obj, i, ..., drop=TRUE, raw=FALSE, recurse=FALSE, ref=FALSE) {
+`[.MVL_OBJECT`<-function(obj, i, ..., drop=TRUE, raw=FALSE, recurse=FALSE, integer64=TRUE, ref=FALSE) {
 	obj2<-unclass(obj)
 	if(missing(i) && ...length()==0) {
 		return(mvl_read_object(obj, obj2[["offset"]], recurse=!ref, raw=raw, ref=ref))
@@ -1632,6 +1653,9 @@ mvl2R<-function(obj, raw=FALSE) {
 			}
 		if(raw)
 			ofs<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], j)[[1]]
+			else
+		if(integer64)
+			ofs<-.Call(read_vectors_idx3_int64, obj2[["handle"]], obj2[["offset"]], j)[[1]]
 			else
 			ofs<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], j)[[1]]
 			
@@ -1687,6 +1711,9 @@ mvl2R<-function(obj, raw=FALSE) {
 		if(raw)
 			vec<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], idx+1)[[1]]
 			else
+		if(integer64)
+			vec<-.Call(read_vectors_idx3_int64, obj2[["handle"]], obj2[["offset"]], idx+1)[[1]]
+			else
 			vec<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], idx+1)[[1]]
 		
 		if(obj2[["values_fixup"]]==1 && !raw) {
@@ -1718,6 +1745,9 @@ mvl2R<-function(obj, raw=FALSE) {
 				{
 				if(raw)
 					vec<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], i)[[1]]
+					else
+				if(integer64)
+					vec<-.Call(read_vectors_idx3_int64, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 					else
 					vec<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 	
@@ -1769,11 +1799,12 @@ mvl2R<-function(obj, raw=FALSE) {
 #' @param i - index.
 #' @param raw - request to return data in raw format when it does not map exactly to R data types. 
 #' @param recurse - force recursive conversion to pure R objects. 
+#' @param integer64 - use "integer64" class for reading 64 bit integers, as opposed to converting them to double with a warning. Also see package "bit64".
 #' @param ref - always return an MVL_OBJECT
 #' @return Stored object
 #' @export [[.MVL_OBJECT
 #' @export
-`[[.MVL_OBJECT`<-function(obj, i, raw=FALSE, recurse=FALSE, ref=FALSE) {
+`[[.MVL_OBJECT`<-function(obj, i, raw=FALSE, recurse=FALSE, integer64=TRUE, ref=FALSE) {
 	obj2<-unclass(obj)
 	if(length(i)!=1)stop("You can only select one element in vector index")
 	if(is.factor(i))i<-as.character(i)
@@ -1795,6 +1826,9 @@ mvl2R<-function(obj, raw=FALSE) {
 		}
 	if(raw)
 		vec<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], i)[[1]]
+		else
+	if(integer64)
+		vec<-.Call(read_vectors_idx3_int64, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 		else
 		vec<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 

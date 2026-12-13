@@ -64,9 +64,8 @@ return r;
 static inline char *memndup(const char *s, LIBMVL_OFFSET64 len)
 {
 char *p;
-int i;
 p=do_malloc(len+1, 1);
-for(i=0;i<len;i++)p[i]=s[i];
+memcpy(p, s, len);
 p[len]=0;
 return(p);
 }
@@ -1373,7 +1372,7 @@ for(LIBMVL_OFFSET64 i=0;i<L->hash_size;i++)L->first_item[i]=-1;
 for(LIBMVL_OFFSET64 i=0;i<L->free;i++) {
 	LIBMVL_OFFSET64 h=mvl_accumulate_hash64(MVL_SEED_HASH_VALUE, L->tag[i], L->tag_length[i]) & mask;
 	L->next_item[i]=L->first_item[h];
-	L->first_item[h]=i;	
+	L->first_item[h]=i;
 	}
 }
 
@@ -1420,7 +1419,7 @@ if(L->hash_size>0) {
 	LIBMVL_OFFSET64 mask=L->hash_size-1;
 	LIBMVL_OFFSET64 h=mvl_accumulate_hash64(MVL_SEED_HASH_VALUE, (const unsigned char*)tag, tag_length) & mask;
 	L->next_item[k]=L->first_item[h];
-	L->first_item[h]=k;	
+	L->first_item[h]=k;
 	}
 return(k);
 }
