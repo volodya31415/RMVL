@@ -139,7 +139,12 @@ if((err=fseeko(f, 0, SEEK_END))<0) {
 end=do_ftello(f);
 if(end<0)return(end);
 	
-if(end>=(offset+len))return(0);
+if(end>=(offset+len)) {
+	if((err=fseeko(f, cur, SEEK_SET))<0) {
+		return(err);
+		}
+	return(0);
+	}
 
 memset(buf, 0, FALLOCATE_BUF_SIZE);
 
@@ -184,10 +189,11 @@ ctx->full_checksums_offset=LIBMVL_NULL_OFFSET;
 ctx->character_class_offset=0;
 
 ctx->cached_strings=mvl_create_named_list(32);
+mvl_recompute_named_list_hash(ctx->cached_strings);
 
 ctx->flags=0;
 
-#ifdef HAVE_POSIX_FALLOCATE
+#if HAVE_POSIX_FALLOCATE
 ctx->flags|=LIBMVL_CTX_FLAG_HAVE_POSIX_FALLOCATE;
 #endif
 
@@ -558,9 +564,10 @@ while(i_start<index_count) {
 			//fprintf(stderr, "packed_list i_start=%lld char_start=%lld\n", i_start, char_start);
 			if(i>=char_buf_length) {
 				mvl_rewrite_vector(ctx, LIBMVL_VECTOR_UINT8, char_offset, char_start, i, mvl_packed_list_get_entry(vec, data, indices[i_start]));
-				po[0]=char_start+char_offset+sizeof(LIBMVL_VECTOR_HEADER);				
+				po[0]=char_start+char_offset+sizeof(LIBMVL_VECTOR_HEADER)+i;
 				mvl_rewrite_vector(ctx, mvl_vector_type(vec), offset, i_start+1, 1, po);
 				i_start++;
+				char_start+=i;
 				break;
 				}
 			N=0;
@@ -801,9 +808,9 @@ switch(type) {
 		}
 	default:
 		mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
+		va_end(ap);
 		return(LIBMVL_NULL_OFFSET);
 	}
-	
 }
 
 /*! @brief Write an array of strings as a packed list data type. This is convenient for storing a lot of different strings
@@ -1449,7 +1456,7 @@ if(L->hash_size>0) {
 	return(LIBMVL_NULL_OFFSET);
 	}
 
-for(i=0;i<L->free;i++) {
+for(i=L->free-1;i>=0;i--) {
 	if(L->tag_length[i]!=tl)continue;
 	if(!memcmp(L->tag[i], tag, tl)) {
 		return(L->offset[i]);
@@ -1812,6 +1819,11 @@ LIBMVL_OFFSET64 k;
 int i;
 int err;
 
+if(length<sizeof(LIBMVL_POSTAMBLE)+sizeof(LIBMVL_PREAMBLE)) {
+	mvl_set_error(ctx, LIBMVL_ERR_MVL_FILE_TOO_SHORT);
+	return;
+	}
+
 if(strncmp(pr->signature, LIBMVL_SIGNATURE, 4)) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_SIGNATURE);
 	return;
@@ -1822,11 +1834,6 @@ if(pr->endianness!=LIBMVL_ENDIANNESS_FLAG) {
 	return;
 	}
 	
-if(length<sizeof(LIBMVL_POSTAMBLE)+sizeof(LIBMVL_PREAMBLE)) {
-	mvl_set_error(ctx, LIBMVL_ERR_MVL_FILE_TOO_SHORT);
-	return;
-	}
-
 //fprintf(stderr, "Reading MVL directory at offset 0x%08llx\n", pa->directory);
 
 ctx->data=(unsigned char *)data;
@@ -2031,13 +2038,13 @@ for(i=0;i<N;i++) {
 			if(mvl_packed_list_validate_entry(bvec, b->info->data[i], b->info->data_length[i], bi))return 0;
 			al=mvl_packed_list_get_entry_bytelength(avec, ai);
 			bl=mvl_packed_list_get_entry_bytelength(bvec, bi);
+			if(al!=bl)return 0;
+
 			ad=mvl_packed_list_get_entry(avec, a->info->data[i], ai);
 			bd=mvl_packed_list_get_entry(bvec, b->info->data[i], bi);
-			if(al!=bl)return 0;
+
 			nn=al;
-			for(LIBMVL_OFFSET64 j=0;j<nn;j++) {
-				if(ad[j]!=bd[j])return 0;
-				}
+			if(memcmp(ad, bd, nn))return 0;
 			break;
 			}
 		default:
@@ -2415,6 +2422,8 @@ int mvl_hash_range(LIBMVL_OFFSET64 i0, LIBMVL_OFFSET64 i1, LIBMVL_OFFSET64 *hash
 {
 LIBMVL_OFFSET64 i, j, N, indices_count;
 
+if(vec_count<1 || (i1<=i0))return 0;
+
 indices_count=i1-i0;
 
 if(flags & LIBMVL_INIT_HASH) {
@@ -2422,8 +2431,6 @@ if(flags & LIBMVL_INIT_HASH) {
 		hash[i]=MVL_SEED_HASH_VALUE;
 		}
 	}
-
-if(vec_count<1 || (i1<=i0))return 0;
 
 N=mvl_vector_length(vec[0]);
 //fprintf(stderr, "vec_count=%d N=%d\n", vec_count, N);
@@ -2438,7 +2445,7 @@ for(i=1;i<vec_count;i++) {
 	if(mvl_vector_length(vec[i])!=N)return -4;
 	}
 
-if(i0>=N || i1>=N)return(-5);
+if(i0>=N || i1>N)return(-5);
 
 for(j=0;j<vec_count;j++) {
 	switch(mvl_vector_type(vec[j])) {
@@ -2530,7 +2537,7 @@ hm->hash_count=0;
 hm->hash_size=max_index_count;
 hm->hash_map_size=mvl_compute_hash_map_size(max_index_count);
 
-hm->hash=do_malloc(hm->hash_size, sizeof(hm->hash));
+hm->hash=do_malloc(hm->hash_size, sizeof(*hm->hash));
 hm->hash_map=do_malloc(hm->hash_map_size, sizeof(*hm->hash_map));
 hm->first=do_malloc(hm->hash_size, sizeof(*hm->first));
 hm->next=do_malloc(hm->hash_size, sizeof(*hm->next));
@@ -2959,7 +2966,7 @@ el->count++;
 /*! @brief Initialize freshly allocated partition structure.
  *  @param el a pointer to LIBMVL_PARTITION structure
  */
-void mvl_init_partitiion(LIBMVL_PARTITION *el)
+void mvl_init_partition(LIBMVL_PARTITION *el)
 {
 memset(el, 0, sizeof(*el));
 }
@@ -3039,7 +3046,7 @@ el->size=new_size;
 void mvl_init_extent_index(LIBMVL_EXTENT_INDEX *ei)
 {
 memset(ei, 0, sizeof(*ei));
-mvl_init_partitiion(&(ei->partition));
+mvl_init_partition(&(ei->partition));
 }
 
 /*! @brief free arrays of previously allocated extent list. 
@@ -3174,6 +3181,7 @@ if(vec==NULL) {
 	ei->partition.count=0;
 	ei->hash_map.hash_count=0;
 	ei->hash_map.first_count=0;
+	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
 
@@ -3186,6 +3194,7 @@ if(vec==NULL) {
 	ei->partition.count=0;
 	ei->hash_map.hash_count=0;
 	ei->hash_map.first_count=0;
+	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
 ei->hash_map.hash_size=0;
@@ -3212,6 +3221,7 @@ if(vec==NULL || mvl_vector_length(vec)!=ei->hash_map.hash_count) {
 	ei->partition.count=0;
 	ei->hash_map.hash_count=0;
 	ei->hash_map.first_count=0;
+	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
 ei->hash_map.next=mvl_vector_data_offset(vec);
@@ -3221,6 +3231,7 @@ if(vec==NULL) {
 	ei->partition.count=0;
 	ei->hash_map.hash_count=0;
 	ei->hash_map.first_count=0;
+	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
 ei->hash_map.hash_map_size=mvl_vector_length(vec);
@@ -3231,11 +3242,14 @@ if(vec==NULL) {
 	ei->partition.count=0;
 	ei->hash_map.hash_count=0;
 	ei->hash_map.first_count=0;
+	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
 ei->hash_map.vec_count=mvl_vector_length(vec);
 ei->hash_map.vec_types=mvl_vector_data_int32(vec);
 mvl_free_named_list(L);
+
+if(ei->partition.count<1 || ei->partition.count!=ei->hash_map.hash_count+1)return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 
 return(0);
 }
@@ -3279,7 +3293,7 @@ switch(mvl_vector_type(vec)) {
 		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
 		stats->max=a1;
 		stats->min=a0;
-		stats->center=(a0+a1)*0.5;
+		stats->center=(a0*0.5+a1*0.5);
 		if(a1>a0)
 			stats->scale=2.0/(a1-a0);
 			else
@@ -3309,7 +3323,7 @@ switch(mvl_vector_type(vec)) {
 		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
 		stats->max=a1;
 		stats->min=a0;
-		stats->center=(a0+a1)*0.5;
+		stats->center=(a0*0.5+a1*0.5);
 		if(a1>a0)
 			stats->scale=2.0/(a1-a0);
 			else
@@ -3339,9 +3353,9 @@ switch(mvl_vector_type(vec)) {
 		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
 		stats->max=a1;
 		stats->min=a0;
-		stats->center=(a0*1.0+a1*1.0)*0.5;
+		stats->center=(a0*0.5+a1*0.5);
 		if(a1>a0)
-			stats->scale=2.0/(a1-a0);
+			stats->scale=2.0/((double)a1-(double)a0);
 			else
 			stats->scale=0.0;
 		break;
@@ -3369,10 +3383,13 @@ switch(mvl_vector_type(vec)) {
 		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
 		stats->max=a1;
 		stats->min=a0;
-		stats->center=(a0*1.0+a1*1.0)*0.5;
-		if(a1>a0)
-			stats->scale=2.0/(a1-a0);
-			else
+		stats->center=(a0*0.5+a1*0.5);
+		if(a1>a0) {
+			if(a1>a0+(1LL<<30))
+				stats->scale=2.0/((double)a1-(double)a0);
+				else
+				stats->scale=2.0/(a1-a0);
+			} else
 			stats->scale=0.0;
 		break;
 		}
