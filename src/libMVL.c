@@ -78,7 +78,7 @@ return(p);
 
 #define off_t  long long int
 
-#else 
+#else
 
 #define HAVE_FTELLO
 
@@ -135,10 +135,10 @@ if(cur<0)return(cur);
 if((err=fseeko(f, 0, SEEK_END))<0) {
 	return(err);
 	}
-	
+
 end=do_ftello(f);
 if(end<0)return(end);
-	
+
 if(end>=(offset+len)) {
 	if((err=fseeko(f, cur, SEEK_SET))<0) {
 		return(err);
@@ -153,7 +153,7 @@ for(i=end;i<offset+len;i+=FALLOCATE_BUF_SIZE) {
 	if(cnt>FALLOCATE_BUF_SIZE)cnt=FALLOCATE_BUF_SIZE;
 	fwrite(buf, 1, cnt, f);
 	}
-	
+
 if((err=fseeko(f, cur, SEEK_SET))<0) {
 	return(err);
 	}
@@ -162,8 +162,8 @@ return(0);
 }
 
 
-/*!  @brief Create MVL context 
- * 
+/*!  @brief Create MVL context
+ *
  *   @return A pointer to allocated LIBMVL_CONTEXT structure
  */
 LIBMVL_CONTEXT *mvl_create_context(void)
@@ -237,7 +237,7 @@ if(ctx->abort_on_error) {
 const char * mvl_strerror(LIBMVL_CONTEXT *ctx)
 {
 switch(ctx->error) {
-	case 0:  
+	case 0:
 		return("no error");
 	case LIBMVL_ERR_FAIL_PREAMBLE:
 		return("invalid preamble");
@@ -293,9 +293,11 @@ switch(ctx->error) {
 		return("MVL file length is too short, indicating a corrupt or wrong file");
 	case LIBMVL_ERR_CORRUPT_PACKED_LIST:
 		return("String vector representation as packed list has corrupt data");
+	case LIBMVL_ERR_INVALID_START_STOP:
+		return("A function has been passed invalid start and/or stop parameters");
 	default:
 		return("unknown error");
-	
+
 	}
 }
 
@@ -348,7 +350,7 @@ ctx->tmp_postamble.type=LIBMVL_VECTOR_POSTAMBLE2;
 mvl_write(ctx, sizeof(ctx->tmp_postamble), &ctx->tmp_postamble);
 }
 
-/*!  @brief Write complete MVL vector 
+/*!  @brief Write complete MVL vector
  *   @param ctx MVL context pointer that has been initialized for writing
  *   @param type MVL data type
  *   @param length number of elements to write
@@ -457,7 +459,7 @@ if(offset<0) {
 	mvl_set_error(ctx, LIBMVL_ERR_FTELL);
 	return(LIBMVL_NULL_OFFSET);
 	}
-	
+
 if(do_fallocate(ctx->f, offset, sizeof(ctx->tmp_vh)+total_byte_length+padding)) {
 	mvl_set_error(ctx, LIBMVL_ERR_INCOMPLETE_WRITE);
 	return(LIBMVL_NULL_OFFSET);
@@ -477,7 +479,7 @@ if(padding>0) {
 	memset(zeros, 0, padding);
 	mvl_write(ctx, padding, zeros);
 	}
-	
+
 return(offset);
 }
 
@@ -533,7 +535,7 @@ switch(mvl_vector_type(vec)) {
 		vec_length=index_count;
 		char_length=0;
 	}
-	
+
 vec_buf_length=vec_length;
 if(vec_buf_length*mvl_element_size(mvl_vector_type(vec))>max_buffer) {
 	vec_buf_length=max_buffer/mvl_element_size(mvl_vector_type(vec));
@@ -653,7 +655,7 @@ while(i_start<index_count) {
 			i_start+=N;
 			break;
 			}
-			
+
 		default:
 			mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
 			i_start=index_count;
@@ -720,7 +722,7 @@ if(padding>0) {
 return(offset);
 }
 
-/*! @brief Write a single C string. In particular, this is handy for providing metadata tags 
+/*! @brief Write a single C string. In particular, this is handy for providing metadata tags
  *   @param ctx MVL context pointer that has been initialized for writing
  *   @param length string length. Set to -1 to be computed automatically.
  *   @param data  string data
@@ -733,7 +735,7 @@ if(length<0)length=strlen(data);
 return(mvl_write_vector(ctx, LIBMVL_VECTOR_CSTRING, length, data, metadata));
 }
 
-/*! @brief Write a single C string if it has not been written before, otherwise return offset to previously written object. In particular, this is handy for providing metadata tags 
+/*! @brief Write a single C string if it has not been written before, otherwise return offset to previously written object. In particular, this is handy for providing metadata tags
  *   @param ctx MVL context pointer that has been initialized for writing
  *   @param length string length. Set to -1 to be computed automatically.
  *   @param data  string data
@@ -846,7 +848,7 @@ ofsv[0]=ofs1+sizeof(LIBMVL_VECTOR_HEADER);
 for(i=0;i<count;i++) {
 	ofsv[i+1]=ofsv[i]+str_size2[i];
 	}
-	
+
 ofs2=mvl_write_vector(ctx, LIBMVL_PACKED_LIST64, count+1, ofsv, metadata);
 free(ofsv);
 free(str_size2);
@@ -857,7 +859,7 @@ return(ofs2);
  * On some block-based storage devices it is advantageous to have the size of the written out blocks to be a multiple of device block size
  * as this reduces actual I/O and wear.
  * The default value below has been chosen to accomodate most known devices at the time of writing.
- */ 
+ */
 
 #ifndef LIBMVL_INTERNAL1_HASH64_BLOCKSIZE
 #define LIBMVL_INTERNAL1_HASH64_BLOCKSIZE 65536
@@ -891,19 +893,29 @@ if(data==NULL) {
 		return(LIBMVL_NULL_OFFSET);
 		}
 	}
-	
+
 data8=(unsigned char *)data;
 
-if(((LIBMVL_OFFSET64)(data)) & 0x7) { 
+if(((LIBMVL_OFFSET64)(data)) & 0x7) {
 	mvl_set_error(ctx, LIBMVL_ERR_UNALIGNED_POINTER);
 	return(LIBMVL_NULL_OFFSET);
 	}
 
-if((checksum_area_start & 0x7) || (checksum_block_size & 0x7) || (checksum_area_stop & 0x7)) { 
+if(checksum_area_stop<=checksum_area_start) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_START_STOP);
+	return(LIBMVL_NULL_OFFSET);	
+	}
+
+if(checksum_block_size<=0) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_PARAMETER);	
+	return(LIBMVL_NULL_OFFSET);	
+	}
+
+if((checksum_area_start & 0x7) || (checksum_block_size & 0x7) || (checksum_area_stop & 0x7)) {
 	mvl_set_error(ctx, LIBMVL_ERR_UNALIGNED_OFFSET);
 	return(LIBMVL_NULL_OFFSET);
 	}
-	
+
 memset(hdr, 0, sizeof(*hdr));
 hdr->type=LIBMVL_VECTOR_CHECKSUM;
 hdr->checksum_algorithm=LIBMVL_CHECKSUM_ALGORITHM_INTERNAL1_HASH64;
@@ -917,9 +929,9 @@ byte_length=hdr->length*8;
 padding=ctx->alignment-((byte_length+sizeof(ctx->tmp_vh)) & (ctx->alignment-1));
 padding=padding & (ctx->alignment-1);
 
-	
+
 buffer=do_malloc(LIBMVL_INTERNAL1_HASH64_BLOCKSIZE, sizeof(*buffer));
-	
+
 offset=do_ftello(ctx->f);
 
 if((long long int)offset<0) {
@@ -940,13 +952,13 @@ for(block=checksum_area_start;block<checksum_area_stop;block+=checksum_block_siz
 
 	buffer[buffer_idx]=hash;
 	buffer_idx++;
-	
+
 	if(buffer_idx>=LIBMVL_INTERNAL1_HASH64_BLOCKSIZE) {
 		mvl_write(ctx, buffer_idx*sizeof(*buffer), buffer);
 		buffer_idx=0;
 		}
 	}
-	
+
 if(buffer_idx>0) {
 	mvl_write(ctx, buffer_idx*sizeof(*buffer), buffer);
 	buffer_idx=0;
@@ -982,7 +994,7 @@ if(stop==start) {
 	/* Nothing to check */
 	return(0);
 	}
-	
+
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
@@ -992,7 +1004,7 @@ if(data==NULL) {
 		return(-1);
 		}
 	}
-	
+
 data8=(unsigned char *)data;
 
 if(checksum_vector==NULL) {
@@ -1010,7 +1022,7 @@ if(hdr->type!=LIBMVL_VECTOR_CHECKSUM) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_HEADER);
 	return(-3);
 	}
-	
+
 if(hdr->checksum_algorithm!=LIBMVL_CHECKSUM_ALGORITHM_INTERNAL1_HASH64) {
 	mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_CHECKSUM_ALGORITHM);
 	return(-4);
@@ -1025,12 +1037,12 @@ if(start<hdr->checksum_area_start || stop>hdr->checksum_area_stop) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
 	return(-6);
 	}
-	
+
 if(hdr->length < ((hdr->checksum_area_stop-hdr->checksum_area_start+hdr->checksum_block_size-1) / hdr->checksum_block_size)) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_HEADER);
 	return(-7);
 	}
-	
+
 start2=start-((start-hdr->checksum_area_start) % hdr->checksum_block_size);
 
 block=(stop-hdr->checksum_area_start) % hdr->checksum_block_size;
@@ -1047,21 +1059,21 @@ if(stop2>data_size) {
 buffer_idx=(start2-hdr->checksum_area_start) / hdr->checksum_block_size;
 
 for(block=start2;block<stop2;block+=hdr->checksum_block_size) {
-	
+
 	block_stop=block+hdr->checksum_block_size;
 	if(block_stop>hdr->checksum_area_stop)block_stop=hdr->checksum_area_stop;
 
 	hash=MVL_SEED_HASH_VALUE;
 	hash=mvl_accumulate_int64_hash64(hash, (long long *)&(data8[block]), (block_stop-block)>>3);
 	hash=mvl_randomize_bits64(hash);
-	
+
 	if(buffer[buffer_idx]!=hash) {
 		mvl_set_error(ctx, LIBMVL_ERR_CHECKSUM_FAILED);
 		return(-255);
 		}
 	buffer_idx++;
 	}
-	
+
 return(0);
 }
 
@@ -1080,14 +1092,14 @@ unsigned char *data8;
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
-	
+
 	if(data==NULL) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_DATA);
 		return(-1);
 		}
 	}
 
-	
+
 data8=(unsigned char *)data;
 
 if(checksum_vector==NULL) {
@@ -1097,14 +1109,14 @@ if(checksum_vector==NULL) {
 		}
 	checksum_vector=(LIBMVL_VECTOR *) &(data8[ctx->full_checksums_offset]);
 	}
-	
+
 hdr=(LIBMVL_CHECKSUM_VECTOR_HEADER *)(checksum_vector);
 
 if(hdr->type!=LIBMVL_VECTOR_CHECKSUM) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_HEADER);
 	return(-3);
 	}
-	
+
 return(mvl_verify_checksum_vector(ctx, checksum_vector, data, data_size, hdr->checksum_area_start, hdr->checksum_area_stop));
 }
 
@@ -1128,28 +1140,28 @@ int a;
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
-	
+
 	if(data==NULL) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_DATA);
 		return(-1);
 		}
 	}
-	
-	
+
+
 data8=(char *)data;
 
 if((err=mvl_validate_vector(vector_offset, data, data_size))!=0) {
 	mvl_set_error(ctx, err);
 	return(-50);
 	}
-	
+
 if(checksum_vector==NULL) {
 	if(ctx->full_checksums_offset==LIBMVL_NULL_OFFSET) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_CHECKSUMS);
 		return(-1);
 		}
 	checksum_vector=(LIBMVL_VECTOR *) &(data8[ctx->full_checksums_offset]);
-	}	
+	}
 
 vec=(LIBMVL_VECTOR_HEADER *)&(data8[vector_offset]);
 
@@ -1161,13 +1173,13 @@ if(!element_size) {
 	}
 
 byte_length=element_size*mvl_vector_length(vec);
-	
+
 if((a=mvl_verify_checksum_vector(ctx, checksum_vector, data, data_size, vector_offset, vector_offset+byte_length+sizeof(*vec))))return(a);
 
 if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64) {
 	return(mvl_verify_checksum_vector2(ctx, checksum_vector, data, data_size, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER)));
 	}
-	
+
 return(0);
 }
 
@@ -1176,8 +1188,8 @@ return(0);
  *   @param checksum_vector pointer to checksum vector. You can pass NULL to use full checksums.
  *   @param data base address. Usually the base address of memory mapped MVL file. Must be properly aligned. A possible reason for alignment errors is mmap() returning MAP_FAILED. If data is NULL then this function will use base address from context initialized by mvl_load_image()
  *   @param data_size size of data. If data is NULL then this function will use data_size from context initialized by mvl_load_image()
- *   @param start pointer to start of area to checksum. 
- *   @param stop pointer to first entry past the end of checksummed area. 
+ *   @param start pointer to start of area to checksum.
+ *   @param stop pointer to first entry past the end of checksummed area.
  *   @return 0 on success, non-zero number if check failed
  */
 int mvl_verify_checksum_vector3(LIBMVL_CONTEXT *ctx, const LIBMVL_VECTOR *checksum_vector, void *data, LIBMVL_OFFSET64 data_size, void * start, void * stop)
@@ -1189,14 +1201,14 @@ char *stop8=(char *)stop;
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
-	
+
 	if(data==NULL) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_DATA);
 		return(-1);
 		}
 	}
 
-	
+
 data8=(char *)data;
 
 if( (start8-data8 < 0) || (start8-data8>data_size) || (stop8-data8<0) || (stop8-data8>data_size)) {
@@ -1221,7 +1233,7 @@ if(ctx->character_class_offset==0) {
 return(ctx->character_class_offset);
 }
 
-/*! @brief Add an entry to the top level directory of MVL file. 
+/*! @brief Add an entry to the top level directory of MVL file.
  *   @param ctx MVL context pointer that has been initialized for writing
  *   @param offset directory entry value - typically an offset pointing to previously written MVL object
  *   @param tag  C string describing directory entry. When necessary, these can repeat, in which case the last written entry is retrieved first.
@@ -1231,7 +1243,7 @@ void mvl_add_directory_entry(LIBMVL_CONTEXT *ctx, LIBMVL_OFFSET64 offset, const 
 // LIBMVL_DIRECTORY_ENTRY *p;
 // if(ctx->dir_free>=ctx->dir_size) {
 // 	ctx->dir_size+=ctx->dir_size+10;
-// 	
+//
 // 	p=do_malloc(ctx->dir_size, sizeof(*p));
 // 	if(ctx->dir_free>0)memcpy(p, ctx->directory, ctx->dir_free*sizeof(*p));
 // 	free(ctx->directory);
@@ -1244,7 +1256,7 @@ void mvl_add_directory_entry(LIBMVL_CONTEXT *ctx, LIBMVL_OFFSET64 offset, const 
 mvl_add_list_entry(ctx->directory, -1, tag, offset);
 }
 
-/*! @brief Add entry to the top level directory of MVL file. 
+/*! @brief Add entry to the top level directory of MVL file.
  *   @param ctx MVL context pointer that has been initialized for writing
  *   @param offset directory entry value - typically an offset pointing to previously written MVL object
  *   @param tag  string describing directory entry. When necessary, these can repeat, in which case the last written entry is retrieved first.
@@ -1255,7 +1267,7 @@ void mvl_add_directory_entry_n(LIBMVL_CONTEXT *ctx, LIBMVL_OFFSET64 offset, cons
 // LIBMVL_DIRECTORY_ENTRY *p;
 // if(ctx->dir_free>=ctx->dir_size) {
 // 	ctx->dir_size+=ctx->dir_size+10;
-// 	
+//
 // 	p=do_malloc(ctx->dir_size, sizeof(*p));
 // 	if(ctx->dir_free>0)memcpy(p, ctx->directory, ctx->dir_free*sizeof(*p));
 // 	free(ctx->directory);
@@ -1283,7 +1295,7 @@ if(ctx->directory->free<1) {
 	}
 
 #ifdef MVL_OLD_DIRECTORY
-	
+
 p=do_malloc(ctx->directory->free*2, sizeof(*p));
 for(int i=0;i<ctx->directory->free;i++) {
 // 	p[i]=mvl_write_vector(ctx, LIBMVL_VECTOR_UINT8,  strlen(ctx->directory[i].tag), ctx->directory[i].tag, LIBMVL_NO_METADATA);
@@ -1292,7 +1304,7 @@ for(int i=0;i<ctx->directory->free;i++) {
 	p[i+ctx->directory->free]=ctx->directory->offset[i];
 	}
 
-	
+
 cur=do_ftello(ctx->f);
 
 if((long long int)cur<0) {
@@ -1305,7 +1317,7 @@ mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, 2*ctx->directory->free, p, LIBMVL_
 
 free(p);
 
-#else 
+#else
 offset=mvl_write_named_list(ctx, ctx->directory);
 #endif
 
@@ -1360,13 +1372,13 @@ void mvl_recompute_named_list_hash(LIBMVL_NAMED_LIST *L)
 LIBMVL_OFFSET64 mask;
 if(L->hash_size<L->size) {
 	LIBMVL_OFFSET64 hs=1;
-	
+
 	while(hs<L->size && hs)hs=hs<<1;
-	
+
 	L->hash_size=hs;
 	free(L->next_item);
 	free(L->first_item);
-	
+
 	/* This can only happen if L->size is greater than 2^63 - unlikely */
 	if(hs==0) {
 		L->next_item=NULL;
@@ -1398,17 +1410,17 @@ void *p;
 long k;
 if(L->free>=L->size) {
 	L->size=2*L->size+10;
-	
+
 	p=do_malloc(L->size, sizeof(*L->offset));
 	if(L->free>0)memcpy(p, L->offset, L->free*sizeof(*L->offset));
 	free(L->offset);
 	L->offset=p;
-	
+
 	p=do_malloc(L->size, sizeof(*L->tag_length));
 	if(L->free>0)memcpy(p, L->tag_length, L->free*sizeof(*L->tag_length));
 	free(L->tag_length);
 	L->tag_length=p;
-	
+
 	p=do_malloc(L->size, sizeof(*L->tag));
 	if(L->free>0)memcpy(p, L->tag, L->free*sizeof(*L->tag));
 	free(L->tag);
@@ -1514,7 +1526,7 @@ LIBMVL_OFFSET64 mvl_write_named_list(LIBMVL_CONTEXT *ctx, LIBMVL_NAMED_LIST *L)
 {
 LIBMVL_OFFSET64 list_offset;
 LIBMVL_NAMED_LIST *metadata;
-	
+
 metadata=mvl_create_R_attributes_list(ctx, "list");
 //mvl_add_list_entry(metadata, -1, "names", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, L->free, offsets, LIBMVL_NO_METADATA));
 mvl_add_list_entry(metadata, -1, "names", mvl_write_packed_list(ctx, L->free, L->tag_length, L->tag, LIBMVL_NO_METADATA));
@@ -1536,7 +1548,7 @@ LIBMVL_OFFSET64 mvl_write_named_list2(LIBMVL_CONTEXT *ctx, LIBMVL_NAMED_LIST *L,
 {
 LIBMVL_OFFSET64 list_offset;
 LIBMVL_NAMED_LIST *metadata;
-	
+
 metadata=mvl_create_R_attributes_list(ctx, cl);
 //mvl_add_list_entry(metadata, -1, "names", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, L->free, offsets, LIBMVL_NO_METADATA));
 mvl_add_list_entry(metadata, -1, "names", mvl_write_packed_list(ctx, L->free, L->tag_length, L->tag, LIBMVL_NO_METADATA));
@@ -1559,7 +1571,7 @@ LIBMVL_OFFSET64 mvl_write_named_list_as_data_frame(LIBMVL_CONTEXT *ctx, LIBMVL_N
 {
 LIBMVL_OFFSET64 list_offset;
 LIBMVL_NAMED_LIST *metadata;
-	
+
 metadata=mvl_create_R_attributes_list(ctx, "data.frame");
 // mvl_add_list_entry(metadata, -1, "names", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, L->free, offsets, LIBMVL_NO_METADATA));
 mvl_add_list_entry(metadata, -1, "names", mvl_write_packed_list(ctx, L->free, L->tag_length, L->tag, LIBMVL_NO_METADATA));
@@ -1594,13 +1606,13 @@ if(metadata_offset==LIBMVL_NO_METADATA)return(NULL);
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
-	
+
 	if(data==NULL) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_DATA);
 		return(NULL);
 		}
 	}
-	
+
 
 if((err=mvl_validate_vector(metadata_offset, data, data_size))!=0) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
@@ -1628,14 +1640,14 @@ L=mvl_create_named_list(nattr);
 for(i=0;i<nattr;i++) {
 	if((err=mvl_validate_vector(mvl_vector_data_offset(p)[i], data, data_size))!=0) {
 		mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
-		mvl_add_list_entry(L, 
-			9, 
-			"*CORRUPT*", 
+		mvl_add_list_entry(L,
+			9,
+			"*CORRUPT*",
 			mvl_vector_data_offset(p)[i+nattr]);
 		} else {
-		mvl_add_list_entry(L, 
-			mvl_vector_length(&(d[mvl_vector_data_offset(p)[i]])), 
-			(const char *)mvl_vector_data_uint8(&(d[mvl_vector_data_offset(p)[i]])), 
+		mvl_add_list_entry(L,
+			mvl_vector_length(&(d[mvl_vector_data_offset(p)[i]])),
+			(const char *)mvl_vector_data_uint8(&(d[mvl_vector_data_offset(p)[i]])),
 			mvl_vector_data_offset(p)[i+nattr]);
 		}
 	}
@@ -1665,13 +1677,13 @@ if(offset==LIBMVL_NULL_OFFSET)return(NULL);
 if(data==NULL) {
 	data=ctx->data;
 	data_size=ctx->data_size;
-	
+
 	if(data==NULL) {
 		mvl_set_error(ctx, LIBMVL_ERR_NO_DATA);
 		return(NULL);
 		}
 	}
-	
+
 
 if((err=mvl_validate_vector(offset, data, data_size))!=0) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
@@ -1709,13 +1721,13 @@ switch(mvl_vector_type(&(d[names_ofs]))) {
 			}
 		for(i=0;i<nelem;i++) {
 			tag_ofs=mvl_vector_data_offset(&(d[names_ofs]))[i];
-			
+
 			if((err=mvl_validate_vector(tag_ofs, data, data_size))!=0) {
 				mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
 				mvl_add_list_entry(L, 9, "*CORRUPT*", mvl_vector_data_offset(&(d[offset]))[i]);
 				continue;
 				}
-				
+
 			mvl_add_list_entry(L, mvl_vector_length(&(d[tag_ofs])), (const char *)mvl_vector_data_uint8(&(d[tag_ofs])), mvl_vector_data_offset(&(d[offset]))[i]);
 			}
 		break;
@@ -1786,7 +1798,7 @@ return(p->length>>1);
 // LIBMVL_VECTOR *p=(LIBMVL_VECTOR *)data;
 // return(mvl_vector_data_offset(p)[i]);
 // }
-// 
+//
 // LIBMVL_OFFSET64 mvl_directory_entry(void *data, int i)
 // {
 // LIBMVL_VECTOR *p=(LIBMVL_VECTOR *)data;
@@ -1836,7 +1848,7 @@ if(pr->endianness!=LIBMVL_ENDIANNESS_FLAG) {
 	mvl_set_error(ctx, LIBMVL_ERR_WRONG_ENDIANNESS);
 	return;
 	}
-	
+
 //fprintf(stderr, "Reading MVL directory at offset 0x%08llx\n", pa->directory);
 
 ctx->data=(unsigned char *)data;
@@ -1876,7 +1888,7 @@ switch(pa->type) {
 		// 	free(ctx->directory);
 		// 	ctx->directory=do_malloc(ctx->dir_size, sizeof(*ctx->directory));
 		// 	}
-			
+
 		// for(i=0;i<ctx->dir_free;i++) {
 		// 	ctx->directory[i].offset=mvl_vector_data(dir).offset[i+ctx->dir_free];
 		// 	a=(LIBMVL_VECTOR *)&(((unsigned char *)data)[mvl_vector_data(dir).offset[i]]);
@@ -1884,8 +1896,8 @@ switch(pa->type) {
 		// 	}
 		for(i=0;i<k;i++) {
 			a=(LIBMVL_VECTOR *)&(((unsigned char *)data)[mvl_vector_data_offset(dir)[i]]);
-			
-			mvl_add_list_entry(ctx->directory, a->header.length, (const char *)mvl_vector_data_uint8(a), mvl_vector_data_offset(dir)[i+k]); 
+
+			mvl_add_list_entry(ctx->directory, a->header.length, (const char *)mvl_vector_data_uint8(a), mvl_vector_data_offset(dir)[i+k]);
 			}
 		mvl_recompute_named_list_hash(ctx->directory);
 		break;
@@ -1895,7 +1907,7 @@ switch(pa->type) {
 		mvl_set_error(ctx, LIBMVL_ERR_CORRUPT_POSTAMBLE);
 		return;
 	}
-	
+
 ctx->full_checksums_offset=mvl_find_directory_entry(ctx, LIBMVL_FULL_CHECKSUMS_DIRECTORY_KEY);
 if((ctx->full_checksums_offset!=LIBMVL_NULL_OFFSET) && (err=mvl_validate_vector(ctx->full_checksums_offset, data, length))) {
 	mvl_set_error(ctx, err);
@@ -1914,8 +1926,8 @@ typedef struct {
 	LIBMVL_OFFSET64 index;
 	MVL_SORT_INFO *info;
 	} MVL_SORT_UNIT;
-	
-	
+
+
 int mvl_equals(MVL_SORT_UNIT *a, MVL_SORT_UNIT *b)
 {
 LIBMVL_OFFSET64 i, ai, bi;
@@ -1926,7 +1938,7 @@ bi=b->index;
 for(i=0;i<N;i++) {
 	avec=a->info->vec[i];
 	bvec=b->info->vec[i];
-		
+
 	switch(mvl_vector_type(avec)) {
 		case LIBMVL_VECTOR_CSTRING:
 		case LIBMVL_VECTOR_UINT8: {
@@ -2063,7 +2075,7 @@ return 1;
  * This makes these functions unsuitable to check equality
  * They also assume that a->info==b->info
  */
-	
+
 int mvl_lexicographic_cmp(MVL_SORT_UNIT *a, MVL_SORT_UNIT *b)
 {
 LIBMVL_OFFSET64 i, ai, bi;
@@ -2073,7 +2085,7 @@ ai=a->index;
 bi=b->index;
 for(i=0;i<N;i++) {
 	vec=a->info->vec[i];
-		
+
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_CSTRING:
 		case LIBMVL_VECTOR_UINT8: {
@@ -2161,7 +2173,7 @@ ai=a->index;
 bi=b->index;
 for(i=0;i<N;i++) {
 	vec=a->info->vec[i];
-		
+
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_CSTRING:
 		case LIBMVL_VECTOR_UINT8: {
@@ -2244,11 +2256,11 @@ return 0;
  * This function sorts indices into a list of vectors so that the resulting permutation is ordered.
  * The vector should all be the same length N, except LIBMVL_PACKED_LIST64 which should N+1 - this provides the same number of elements.
  * The indices are from 0 to N-1 and can repeat.
- * 
+ *
  * vec_data is the pointer to mapped data range where offsets point. This is needed only for vectors of type LIBMVL_PACKED_LIST64.
  * You can set vec_data to NULL if LIBMVL_PACKED_LIST64 vectors are not present. Also entries vec_data[i] can be NULL if the corresponding vector is not of type
  * LIBMVL_PACKED_LIST64
- * 
+ *
  * This function return 0 on successful sort. If no vectors are supplies (vec_count==0) the indices are unchanged and the sort is considered successful.
  */
 int mvl_sort_indices1(LIBMVL_OFFSET64 indices_count, LIBMVL_OFFSET64 *indices, LIBMVL_OFFSET64 vec_count, LIBMVL_VECTOR **vec, void **vec_data, LIBMVL_OFFSET64 *vec_data_length, int sort_function)
@@ -2297,7 +2309,7 @@ switch(sort_function) {
 for(i=0;i<indices_count;i++) {
 	indices[i]=units[i].index;
 	}
-	
+
 free(units);
 return 0;
 }
@@ -2305,18 +2317,18 @@ return 0;
 
 /*! @brief This function is used to compute 64 bit hash of vector values
  * array hash[] is passed in and contains the result of the computation
- * 
+ *
  * Integer indices are computed by value, so that 100 produces the same hash whether it is stored as INT32 or INT64.
- * 
+ *
  * Floats and doubles are trickier - we can guarantee that the hash of a float promoted to a double is the same as the hash of the original float, but not the reverse.
- * 
- * @param indices_count  total number of indices 
+ *
+ * @param indices_count  total number of indices
  * @param indices an array of indices into provided vectors
  * @param hash a previously allocated array of length indices_count that the computed hashes will be written into
  * @param vec_count the number of LIBMVL_VECTORS considered as columns in a table
  * @param vec an array of pointers to LIBMVL_VECTORS considered as columns in a table
  * @param vec_data an array of pointers to memory mapped areas those LIBMVL_VECTORs derive from. This allows computing hash from vectors drawn from different MVL files
- * @param vec_data_length an array of lengths of memory mapped areas those LIBMVL_VECTORs derive from. 
+ * @param vec_data_length an array of lengths of memory mapped areas those LIBMVL_VECTORs derive from.
  * @param flags flags specifying whether to initialize or finalize hash
  */
 int mvl_hash_indices(LIBMVL_OFFSET64 indices_count, const LIBMVL_OFFSET64 *indices, LIBMVL_OFFSET64 *hash, LIBMVL_OFFSET64 vec_count, LIBMVL_VECTOR **vec, void **vec_data, LIBMVL_OFFSET64 *vec_data_length, int flags)
@@ -2343,7 +2355,7 @@ for(i=1;i<vec_count;i++) {
 		}
 	if(mvl_vector_length(vec[i])!=N)return -4;
 	}
-	
+
 for(i=0;i<indices_count;i++) {
 	if(indices[i]>=N)return -5;
 	}
@@ -2351,7 +2363,7 @@ for(i=0;i<indices_count;i++) {
 for(j=0;j<vec_count;j++) {
 	switch(mvl_vector_type(vec[j])) {
 		case LIBMVL_VECTOR_CSTRING:
-		case LIBMVL_VECTOR_UINT8: 
+		case LIBMVL_VECTOR_UINT8:
 			for(i=0;i<indices_count;i++) {
 				hash[i]=mvl_accumulate_hash64(hash[i], (const unsigned char *)&(mvl_vector_data_uint8(vec[j])[indices[i]]), 1);
 				}
@@ -2386,7 +2398,7 @@ for(j=0;j<vec_count;j++) {
 			if(vec_data[j]==NULL)return -7;
 			for(i=0;i<indices_count;i++) {
 				if(mvl_packed_list_validate_entry(vec[j], vec_data[j], vec_data_length[j], indices[i]))return -8;
-				
+
 				hash[i]=mvl_accumulate_hash64(hash[i], mvl_packed_list_get_entry(vec[j], vec_data[j], indices[i]), mvl_packed_list_get_entry_bytelength(vec[j], indices[i]));
 				}
 			break;
@@ -2395,24 +2407,24 @@ for(j=0;j<vec_count;j++) {
 			return(-1);
 		}
 	}
-	
+
 if(flags & LIBMVL_FINALIZE_HASH) {
 	for(i=0;i<indices_count;i++) {
 		hash[i]=mvl_randomize_bits64(hash[i]);
 		}
 	}
-	
+
 return 0;
 }
 
 /*! @brief This function is used to compute 64 bit hash of vector values
  * array hash[] is passed in and contains the result of the computation
- * 
+ *
  * Integer indices are computed by value, so that 100 produces the same hash whether it is stored as INT32 or INT64.
- * 
+ *
  * Floats and doubles are trickier - we can guarantee that the hash of a float promoted to a double is the same as the hash of the original float, but not the reverse.
- * 
- * @param i0  starting index to hash 
+ *
+ * @param i0  starting index to hash
  * @param i1  first index to not hash
  * @param hash a previously allocated array of length (i1-i0) that the computed hashes will be written into
  * @param vec_count the number of LIBMVL_VECTORS considered as columns in a table
@@ -2453,7 +2465,7 @@ if(i0>=N || i1>N)return(-5);
 for(j=0;j<vec_count;j++) {
 	switch(mvl_vector_type(vec[j])) {
 		case LIBMVL_VECTOR_CSTRING:
-		case LIBMVL_VECTOR_UINT8: 
+		case LIBMVL_VECTOR_UINT8:
 			for(i=0;i<indices_count;i++) {
 				hash[i]=mvl_accumulate_hash64(hash[i], (const unsigned char *)&(mvl_vector_data_uint8(vec[j])[i+i0]), 1);
 				}
@@ -2488,7 +2500,7 @@ for(j=0;j<vec_count;j++) {
 			if(vec_data[j]==NULL)return -7;
 			for(i=0;i<indices_count;i++) {
 				if(mvl_packed_list_validate_entry(vec[j], vec_data[j], vec_data_length[j], i+i0))return -8;
-				
+
 				hash[i]=mvl_accumulate_hash64(hash[i], mvl_packed_list_get_entry(vec[j], vec_data[j], i+i0), mvl_packed_list_get_entry_bytelength(vec[j], i+i0));
 				}
 			break;
@@ -2497,13 +2509,13 @@ for(j=0;j<vec_count;j++) {
 			return(-1);
 		}
 	}
-	
+
 if(flags & LIBMVL_FINALIZE_HASH) {
 	for(i=0;i<indices_count;i++) {
 		hash[i]=mvl_randomize_bits64(hash[i]);
 		}
 	}
-	
+
 return 0;
 }
 
@@ -2525,8 +2537,8 @@ while(hash_map_size<hash_count) {
 return(hash_map_size);
 }
 
-/*! @brief Create HASH_MAP structure. 
- * 
+/*! @brief Create HASH_MAP structure.
+ *
  *  This creates default HASH_MAP structure with all members allocated with new arrays. In some situations, such as to save memory it is possible to reuse existing arrays by specifying hm->flags appropriately. In such case, one should not use this constructor and instead create the structure manually.
  *  @param max_index_count expected number of entries to hash
  *  @return pointer to allocated HASH_MAP structure
@@ -2577,7 +2589,7 @@ void mvl_compute_hash_map(HASH_MAP *hm)
 LIBMVL_OFFSET64 i, k, hash_mask, N_first, hash_count;
 LIBMVL_OFFSET64 hash_map_size;
 LIBMVL_OFFSET64 *hash_map, *next, *first, *hash;
- 
+
 hash_count=hm->hash_count;
 hash=hm->hash;
 hash_map=hm->hash_map;
@@ -2631,8 +2643,8 @@ if(hash_mask & hash_map_size) {
 hm->first_count=N_first;
 }
 
-/*! @brief Find count of matches between hashes of two sets. 
- * 
+/*! @brief Find count of matches between hashes of two sets.
+ *
  * This function is useful to find the upper limit on the number of possible matches, so one can allocate arrays for the result or plan computation in some other way.
  *  @param key_count number of key hashes
  *  @param key_hash an array of key hashes to query
@@ -2674,10 +2686,10 @@ if(hash_map_size & hash_mask) {
 return(match_count);
 }
 
-/* Find indices of keys in set of hashes, using hash map. 
+/* Find indices of keys in set of hashes, using hash map.
  * Only the first matching hash is reported.
  * If not found the index is set to ~0 (0xfff...fff)
- * Output is in key_indices 
+ * Output is in key_indices
  */
 void mvl_find_first_hashes(LIBMVL_OFFSET64 key_count, const LIBMVL_OFFSET64 *key_hash, LIBMVL_OFFSET64 *key_indices, HASH_MAP *hm)
 {
@@ -2714,23 +2726,23 @@ if(hash_map_size & hash_mask) {
 
 /* This function computes pairs of merge indices. The pairs are stored in key_match_indices[] and match_indices[].
  * All arrays should be provided by the caller. The size of match_indices arrays is computed with mvl_hash_match_count()
- * An auxiliary array key_last of length key_indices_count stores the stop before index (in terms of matches array). 
+ * An auxiliary array key_last of length key_indices_count stores the stop before index (in terms of matches array).
  * In particular the total number of matches is given by key_last[key_indices_count-1]
  */
 /*! @brief Compute pairs of merge indices. This is similar to JOIN operation in SQL.
- * 
- * This function takes two table like sets of vectors as input. The vectors in each table set have to be of equal number of elements. 
+ *
+ * This function takes two table like sets of vectors as input. The vectors in each table set have to be of equal number of elements.
  * We also take two index arrays specifying rows in each table set. We then find pairs of indices where the rows are identical.
- * 
- * The output is returned in pair of preallocated arrays key_match_indices and match_indices. The pairs are arrange in stretches of identical "key" rows. 
+ *
+ * The output is returned in pair of preallocated arrays key_match_indices and match_indices. The pairs are arrange in stretches of identical "key" rows.
  * Those stretches are described by key_last array.
- * 
+ *
  *  @param key_indices_count  number of entries in key_indices array
  *  @param key_indices an array with indices into "key" table-like vector set
  *  @param key_vec_count number of vectors in "key" table set
  *  @param key_vec an array of vectors in "key" table set
  *  @param key_vec_data an array of pointers to memory mapped areas those "key" vectors derive from. This allows computing hash from vectors drawn from different MVL files
- *  @param key_vec_data an array of lengths of memory mapped areas those "key" vectors derive from. 
+ *  @param key_vec_data an array of lengths of memory mapped areas those "key" vectors derive from.
  *  @param key_hash an array of hashes of "key" vectors computed with mvl_hash_indices()
  *  @param indices_count  number of entries in indices array
  *  @param indices an array with indices into "main" table-like vector set
@@ -2746,7 +2758,7 @@ if(hash_map_size & hash_mask) {
  *  @return 0 if everything went well, otherwise a negative error code
  */
 int mvl_find_matches(LIBMVL_OFFSET64 key_indices_count, const LIBMVL_OFFSET64 *key_indices, LIBMVL_OFFSET64 key_vec_count, LIBMVL_VECTOR **key_vec, void **key_vec_data, LIBMVL_OFFSET64 *key_vec_data_length, LIBMVL_OFFSET64 *key_hash,
-			   LIBMVL_OFFSET64 indices_count, const LIBMVL_OFFSET64 *indices, LIBMVL_OFFSET64 vec_count, LIBMVL_VECTOR **vec, void **vec_data, LIBMVL_OFFSET64 *vec_data_length, HASH_MAP *hm, 
+			   LIBMVL_OFFSET64 indices_count, const LIBMVL_OFFSET64 *indices, LIBMVL_OFFSET64 vec_count, LIBMVL_VECTOR **vec, void **vec_data, LIBMVL_OFFSET64 *vec_data_length, HASH_MAP *hm,
 			   LIBMVL_OFFSET64 *key_last, LIBMVL_OFFSET64 pairs_size, LIBMVL_OFFSET64 *key_match_indices, LIBMVL_OFFSET64 *match_indices)
 {
 LIBMVL_OFFSET64 *hash, *hash_map, *next;
@@ -2812,15 +2824,15 @@ return(0);
 }
 
 /*! @brief This function transforms HASH_MAP into a list of groups. Similar to GROUP BY clause in SQL.
- * 
+ *
  * The original HASH_MAP describes groups of rows with identical hashes. However, there is a (remote) possibility of collision where different rows have the same hash. This function resolves this ambiguity.
- * After calling hm->hash_map becomes invalid, but hm->first and hm->next describe exactly identical rows 
- * 
+ * After calling hm->hash_map becomes invalid, but hm->first and hm->next describe exactly identical rows
+ *
  *  @param indices_count number of elements in indices array
  *  @param indices an array of indices used to create HASH_MAP hm
  *  @param vec_count the number of LIBMVL_VECTORS considered as columns in a table
  *  @param vec an array of pointers to LIBMVL_VECTORS considered as columns in a table
- *  @param vec_data an array of pointers to memory mapped areas those LIBMVL_VECTORs derive from. This allows computing hash from vectors drawn from different MVL 
+ *  @param vec_data an array of pointers to memory mapped areas those LIBMVL_VECTORs derive from. This allows computing hash from vectors drawn from different MVL
  *  @param vec_data_length an array of lengths of memory mapped areas those LIBMVL_VECTORs derive from.
  *  @param hm a previously computed (with mvl_compute_hash_map()) HASH_MAP
  */
@@ -2883,14 +2895,14 @@ for(i=0;i<first_count;i++) {
 			j-=l;
 			}
 		}
-	
+
 	}
 hm->first_count=group_count;
 }
 
 
 /*! @brief Increase storage of previously allocated partition
- * 
+ *
  *  @param el Partition structure
  *  @param nelem Make sure it can contain at least that many elements
  */
@@ -2951,14 +2963,14 @@ b.info=&info;
 for(LIBMVL_OFFSET64 i=1; i<N;i++) {
 	b.index=i;
 	if(mvl_equals(&a, &b))continue;
-	
+
 	if(el->count>=el->size)mvl_extend_partition(el, 0);
-	
+
 	el->offset[el->count]=a.index;
 	el->count++;
 	a.index=i;
 	}
-	
+
 if(el->count+1>=el->size)mvl_extend_partition(el, 0);
 el->offset[el->count]=a.index;
 el->count++;
@@ -2974,7 +2986,7 @@ void mvl_init_partition(LIBMVL_PARTITION *el)
 memset(el, 0, sizeof(*el));
 }
 
-/*! @brief free arrays of previously allocated partition. 
+/*! @brief free arrays of previously allocated partition.
  *   This function does not free the structure itself.
  *  @param el a pointer to LIBMVL_PARTITION structure
  */
@@ -2998,7 +3010,7 @@ el->start=el->start_inline;
 el->stop=el->stop_inline;
 }
 
-/*! @brief free arrays of previously allocated partition. 
+/*! @brief free arrays of previously allocated partition.
  *   This function does not free the structure itself.
  *  @param el a pointer to LIBMVL_PARTITION structure
  */
@@ -3014,7 +3026,7 @@ el->size=0;
 }
 
 /*! @brief Increase storage of previously allocated extent list
- * 
+ *
  *  @param el extent list structure
  *  @param nelem Make sure it can contain at least that many elements
  */
@@ -3052,7 +3064,7 @@ memset(ei, 0, sizeof(*ei));
 mvl_init_partition(&(ei->partition));
 }
 
-/*! @brief free arrays of previously allocated extent list. 
+/*! @brief free arrays of previously allocated extent list.
  *   This function does not free the structure itself.
  *  @param ei a pointer to LIBMVL_EXTENT_INDEX structure
  */
@@ -3083,11 +3095,11 @@ ei->hash_map.vec_count=0;
 
 
 /*! @brief Compute an extent index.
- * 
+ *
  *  @param ei a pointer to extent index structure
  *  @param count the number of LIBMVL_VECTORS considered as columns in a table
  *  @param vec an array of pointers to LIBMVL_VECTORS considered as columns in a table
- *  @param data an array of pointers to memory mapped areas those LIBMVL_VECTORs derive from. This allows computing hash from vectors drawn from different MVL 
+ *  @param data an array of pointers to memory mapped areas those LIBMVL_VECTORs derive from. This allows computing hash from vectors drawn from different MVL
  *  @return an integer error code, or 0 on success
  */
 int mvl_compute_extent_index(LIBMVL_EXTENT_INDEX *ei, LIBMVL_OFFSET64 count, LIBMVL_VECTOR **vec, void **data, LIBMVL_OFFSET64 *data_length)
@@ -3098,7 +3110,7 @@ mvl_find_repeats(&(ei->partition), count, vec, data, data_length);
 
 ei->hash_map.hash_count=ei->partition.count-1;
 
-if(ei->hash_map.hash_size<ei->hash_map.hash_count || 
+if(ei->hash_map.hash_size<ei->hash_map.hash_count ||
 	((ei->hash_map.flags  & (MVL_FLAG_OWN_HASH | MVL_FLAG_OWN_FIRST | MVL_FLAG_OWN_NEXT))!=(MVL_FLAG_OWN_HASH | MVL_FLAG_OWN_FIRST | MVL_FLAG_OWN_NEXT))) {
 	if(ei->hash_map.flags & MVL_FLAG_OWN_HASH)
 		free(ei->hash_map.hash);
@@ -3106,7 +3118,7 @@ if(ei->hash_map.hash_size<ei->hash_map.hash_count ||
 		free(ei->hash_map.first);
 	if(ei->hash_map.flags & MVL_FLAG_OWN_NEXT)
 		free(ei->hash_map.next);
-	
+
 	ei->hash_map.flags|=MVL_FLAG_OWN_HASH | MVL_FLAG_OWN_FIRST | MVL_FLAG_OWN_NEXT;
 	ei->hash_map.hash_size=ei->hash_map.hash_count;
 	ei->hash_map.hash=do_malloc(ei->hash_map.hash_size, sizeof(*ei->hash_map.hash));
@@ -3123,7 +3135,7 @@ if(ei->hash_map.hash_map_size<ei->hash_map.hash_count || !(ei->hash_map.flags & 
 	}
 
 if((err=mvl_hash_indices(ei->hash_map.hash_count, ei->partition.offset, ei->hash_map.hash, count, vec, data, data_length, LIBMVL_COMPLETE_HASH))!=0)return(err);
-   
+
 if(ei->hash_map.flags & MVL_FLAG_OWN_VEC_TYPES)
 	free(ei->hash_map.vec_types);
 
@@ -3137,8 +3149,8 @@ mvl_compute_hash_map(&(ei->hash_map));
 return(0);
 }
 
-/*! @brief Write extent index to MVL file 
- * 
+/*! @brief Write extent index to MVL file
+ *
  */
 LIBMVL_OFFSET64 mvl_write_extent_index(LIBMVL_CONTEXT *ctx, LIBMVL_EXTENT_INDEX *ei)
 {
@@ -3178,7 +3190,7 @@ if(L==NULL) {
 	ei->hash_map.first_count=0;
 	return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 	}
-	
+
 vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "partition"));
 if(vec==NULL) {
 	ei->partition.count=0;
@@ -3407,7 +3419,7 @@ switch(mvl_vector_type(vec)) {
 }
 
 /*!  @brief normalize vector
- * 
+ *
  *   This function converts numeric vectors into a normalized double precision entries. Indices i0 and i1 specify the stretch of indices to normalize. This facilitates processing of very long vectors in pieces.
  *   @param vec a pointer to LIBMVL_VECTOR
  *   @param stats previously allocated LIBMVL_VEC_STATS structure

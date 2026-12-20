@@ -320,6 +320,7 @@ typedef struct {
 #define LIBMVL_ERR_NO_CHECKSUMS		-25
 #define LIBMVL_ERR_NO_DATA		-26
 #define LIBMVL_ERR_MVL_FILE_TOO_SHORT	-27
+#define LIBMVL_ERR_INVALID_START_STOP	-28
 
 LIBMVL_CONTEXT *mvl_create_context(void);
 void mvl_free_context(LIBMVL_CONTEXT *ctx);
@@ -1004,14 +1005,16 @@ x[7]=x7;
 static inline LIBMVL_OFFSET64 mvl_accumulate_int32_hash64(LIBMVL_OFFSET64 x, const int *data, LIBMVL_OFFSET64 count)
 {
 LIBMVL_OFFSET64 i;
-long long int d;
-unsigned *d_ext=(unsigned *)&d;
+union {
+	long long int d;
+	unsigned d_ext[2];
+	} val;
 for(i=0;i<count;i++) {
-	d=data[i];
-	x=(x + d_ext[0]);
+	val.d=data[i];
+	x=(x + val.d_ext[0]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
-	x=(x + d_ext[1]);
+	x=(x + val.d_ext[1]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
 	}
@@ -1035,14 +1038,16 @@ return(x);
 static inline LIBMVL_OFFSET64 mvl_accumulate_int64_hash64(LIBMVL_OFFSET64 x, const long long int *data, LIBMVL_OFFSET64 count)
 {
 LIBMVL_OFFSET64 i;
-long long int d;
-unsigned *d_ext=(unsigned *)&d;
+union {
+	long long int d;
+	unsigned d_ext[2];
+	} val;
 for(i=0;i<count;i++) {
-	d=data[i];
-	x=(x + d_ext[0]);
+	val.d=data[i];
+	x=(x + val.d_ext[0]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
-	x=(x + d_ext[1]);
+	x=(x + val.d_ext[1]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
 	}
@@ -1067,14 +1072,16 @@ return(x);
 static inline LIBMVL_OFFSET64 mvl_accumulate_float_hash64(LIBMVL_OFFSET64 x, const float *data, LIBMVL_OFFSET64 count)
 {
 LIBMVL_OFFSET64 i;
-double d;
-unsigned *d_ext=(unsigned *)&d;
+union {
+	double d;
+	unsigned d_ext[2];
+	} val;
 for(i=0;i<count;i++) {
-	d=data[i]+0.0;
-	x=(x + d_ext[0]);
+	val.d=data[i]+0.0;
+	x=(x + val.d_ext[0]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
-	x=(x + d_ext[1]);
+	x=(x + val.d_ext[1]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
 	}
@@ -1099,14 +1106,16 @@ return(x);
 static inline LIBMVL_OFFSET64 mvl_accumulate_double_hash64(LIBMVL_OFFSET64 x, const double *data, LIBMVL_OFFSET64 count)
 {
 LIBMVL_OFFSET64 i;
-double d;
-unsigned *d_ext=(unsigned *)&d;
+union {
+	double d;
+	unsigned d_ext[2];
+	} val;
 for(i=0;i<count;i++) {
-	d=data[i]+0.0;
-	x=(x + d_ext[0]);
+	val.d=data[i]+0.0;
+	x=(x + val.d_ext[0]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
-	x=(x + d_ext[1]);
+	x=(x + val.d_ext[1]);
 	x*=13397683724573242421LLU;
 	x^=x>>33;
 	}
