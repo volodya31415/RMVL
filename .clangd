@@ -1,0 +1,12 @@
+CompileFlags:
+  Add:
+    - -I/usr/share/R/include
+    - -DRMVL_PACKAGE
+    - -DUSING_R
+
+# Stop turning C into Python
+Diagnostics:
+  ClangTidy:
+    Remove:
+    - readability-misleading-indentation
+
