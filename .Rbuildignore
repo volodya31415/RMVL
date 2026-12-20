@@ -1,3 +1,6 @@
-LICENSE.md
+^LICENSE.md
 .*\.mvl$
+^.clangd
+^.lintr
+^.zed
 
