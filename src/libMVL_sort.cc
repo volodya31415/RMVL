@@ -13,7 +13,7 @@ template <class Numeric>
 static void sort_indices_asc(LIBMVL_OFFSET64 count, LIBMVL_OFFSET64 *indices, Numeric *data)
 {
 
-pdqidxsort_branchless(data, data+count, indices, [](Numeric a, Numeric b) { return (a<b);});
+pdqidxsort_branchless(data, data+count, indices, [](Numeric a, Numeric b) { bool nan1=isnan(a) ; bool nan2=isnan(b) ; if(nan1 && nan2) return false; if(nan1)return false; if(nan2)return true; return (a<b);});
 
 // for(int i=0;i<stop-start;i++) {
 // 	if(values[i]!=data[indices[i+start]])
@@ -30,7 +30,7 @@ template <class Numeric>
 static void sort_indices_desc(LIBMVL_OFFSET64 count, LIBMVL_OFFSET64 *indices, Numeric *data)
 {
 
-pdqidxsort_branchless(data, data+count, indices, [](Numeric a, Numeric b) { return (a>b);});
+pdqidxsort_branchless(data, data+count, indices, [](Numeric a, Numeric b) {  bool nan1=isnan(a) ; bool nan2=isnan(b) ; if(nan1 && nan2) return false; if(nan1)return true; if(nan2)return false; return (a>b);});
 
 // for(int i=0;i<stop-start;i++) {
 // 	if(values[i]!=data[indices[i+start]])
@@ -85,13 +85,18 @@ template <class Numeric>
 void mvl_find_ties(LIBMVL_OFFSET64 start, LIBMVL_OFFSET64 stop, Numeric *data, std::vector<std::pair<LIBMVL_OFFSET64, LIBMVL_OFFSET64>> &ties)
 {
 LIBMVL_OFFSET64 i,j;
+
+if(stop<=start)return;
+
 i=0;
 while(i<stop-start-1) {
-	if(data[i]!=data[i+1]) {
+ 	bool nan1=isnan(data[i]); 
+  	bool nan2=isnan(data[i+1]); 
+	if((nan1!=nan2) || data[i]!=data[i+1]) {
 		i++;
 		continue;
 		}
-	for(j=i+2;(j<stop-start) && data[j]==data[i];j++);
+	for(j=i+2;(j<stop-start) && (data[j]==data[i] || (nan1 && isnan(data[j])));j++);
 	ties.push_back(std::make_pair(i+start, j+start));
 	i=j;
 	}
@@ -147,6 +152,7 @@ extern "C" {
 
 void mvl_indexed_sort_single_vector_asc(LIBMVL_OFFSET64 start, LIBMVL_OFFSET64 stop, LIBMVL_OFFSET64 *indices, LIBMVL_VECTOR *vec, void *data, mvl_scratch &scratch)
 {
+if(stop<=start)return;
 
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
@@ -209,6 +215,7 @@ switch(mvl_vector_type(vec)) {
 void mvl_indexed_sort_single_vector_desc(LIBMVL_OFFSET64 start, LIBMVL_OFFSET64 stop, LIBMVL_OFFSET64 *indices, LIBMVL_VECTOR *vec, void *data, mvl_scratch &scratch)
 {
 
+if(stop<=start)return;
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
 	case LIBMVL_VECTOR_CSTRING: {
@@ -288,6 +295,8 @@ return 1;
 void mvl_indexed_find_ties(LIBMVL_OFFSET64 start, LIBMVL_OFFSET64 stop, LIBMVL_OFFSET64 *indices, LIBMVL_VECTOR *vec, void *data, mvl_scratch &scratch, std::vector<std::pair<LIBMVL_OFFSET64, LIBMVL_OFFSET64>> &ties)
 {
 if(scratch.error()<0)return;
+
+if(stop<=start)return;
 
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
