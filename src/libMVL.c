@@ -243,10 +243,10 @@ switch(ctx->error) {
 		return("invalid preamble");
 	case LIBMVL_ERR_FAIL_POSTAMBLE:
 		return("invalid postamble");
-	case LIBMVL_ERR_UNKNOWN_TYPE	:
+	case LIBMVL_ERR_UNKNOWN_TYPE:
 		return("unknown type");
 	case LIBMVL_ERR_FAIL_VECTOR:
-		return("unknown type");
+		return("general vector failure");
 	case LIBMVL_ERR_INCOMPLETE_WRITE:
 		return("incomplete write");
 	case LIBMVL_ERR_INVALID_SIGNATURE:
@@ -291,6 +291,8 @@ switch(ctx->error) {
 		return("data is NULL and mvl_load_image() has not been called on MVL context");
 	case LIBMVL_ERR_MVL_FILE_TOO_SHORT:
 		return("MVL file length is too short, indicating a corrupt or wrong file");
+	case LIBMVL_ERR_CORRUPT_PACKED_LIST:
+		return("String vector representation as packed list has corrupt data");
 	default:
 		return("unknown error");
 	
@@ -1655,7 +1657,7 @@ LIBMVL_NAMED_LIST *mvl_read_named_list(LIBMVL_CONTEXT *ctx, const void *data, LI
 LIBMVL_NAMED_LIST *L, *Lattr;
 char *d;
 LIBMVL_OFFSET64 names_ofs, tag_ofs;
-long i, nelem;
+LIBMVL_OFFSET64 i, nelem;
 int err;
 
 if(offset==LIBMVL_NULL_OFFSET)return(NULL);
@@ -1689,6 +1691,7 @@ names_ofs=mvl_find_list_entry(Lattr, -1, "names");
 
 if((err=mvl_validate_vector(names_ofs, data, data_size))!=0) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
+	mvl_free_named_list(Lattr);
 	return(NULL);
 	}
 
