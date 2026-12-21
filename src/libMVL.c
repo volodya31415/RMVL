@@ -161,6 +161,18 @@ return(0);
 #endif
 }
 
+void mvl_set_error(LIBMVL_CONTEXT *ctx, int error)
+{
+ctx->error=error;
+if(ctx->abort_on_error) {
+#ifdef USING_R
+	Rprintf("*** ERROR: libMVL code %d: %s\n", error, mvl_strerror(ctx));
+#else
+	fprintf(stderr, "*** ERROR: libMVL code %d: %s\n", error, mvl_strerror(ctx));
+	exit(-1);
+#endif
+	}
+}
 
 /*!  @brief Create MVL context
  *
@@ -169,6 +181,7 @@ return(0);
 LIBMVL_CONTEXT *mvl_create_context(void)
 {
 LIBMVL_CONTEXT *ctx;
+
 //ctx=calloc(1, sizeof(*ctx));
 ctx=do_malloc(1, sizeof(*ctx));
 if(ctx==NULL)return(ctx);
@@ -201,6 +214,18 @@ ctx->flags|=LIBMVL_CTX_FLAG_HAVE_POSIX_FALLOCATE;
 ctx->flags|=LIBMVL_CTX_FLAG_HAVE_FTELLO;
 #endif
 
+if(sizeof(LIBMVL_VECTOR_HEADER)!=64) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_HEADER);
+	}
+
+if(sizeof(LIBMVL_OFFSET64)!=8) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
+	}
+
+if(sizeof(LIBMVL_OFFSET64)!=8) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
+	}
+
 return(ctx);
 }
 
@@ -215,19 +240,6 @@ mvl_free_named_list(ctx->directory);
 // free(ctx->directory);
 mvl_free_named_list(ctx->cached_strings);
 free(ctx);
-}
-
-void mvl_set_error(LIBMVL_CONTEXT *ctx, int error)
-{
-ctx->error=error;
-if(ctx->abort_on_error) {
-#ifdef USING_R
-	Rprintf("*** ERROR: libMVL code %d: %s\n", error, mvl_strerror(ctx));
-#else
-	fprintf(stderr, "*** ERROR: libMVL code %d: %s\n", error, mvl_strerror(ctx));
-	exit(-1);
-#endif
-	}
 }
 
 /*! @brief Obtain description of error code
