@@ -1,4 +1,5 @@
 
+#include "R_ext/Arith.h"
 #define READ_VECTORS_NAME2(a, b) a##b
 #define READ_VECTORS_NAME3(a, b) READ_VECTORS_NAME2(a,b)
 
@@ -83,9 +84,11 @@ for(k=0;k<n;k++) {
 		out[k]=NA_INTEGER;
 		}
 	else {
-		if(code>nlevels)
+		if(code>nlevels) {
 			error("Enum code is outside the levels vector");
-		out[k]=(int)code; /* codes are 1-based */
+			out[k]=NA_INTEGER;
+			} else
+			out[k]=(int)code; /* codes are 1-based */
 		}
 	}
 
@@ -151,8 +154,11 @@ for(k=0;k<n;k++) {
 		continue;
 		}
 
-	if(code>nlevels)
+	if(code>nlevels) {
 		error("Enum code is outside the levels vector");
+		SET_STRING_ELT(v, (R_xlen_t)k, NA_STRING);
+		continue;
+		}		
 
 	level_idx=code-1;
 
@@ -334,6 +340,66 @@ for(i=0;i<xlength(offsets);i++) {
 
 UNPROTECT(1);
 return(ans);
+}
+
+static void READ_VECTORS_NAME(read_enum_string_at)(LIBMVL_CONTEXT *ctx,
+                                                   LIBMVL_VECTOR *vec,
+                                                   LIBMVL_VECTOR *levels,
+                                                   LIBMVL_OFFSET64 nlevels,
+                                                   LIBMVL_OFFSET64 source_idx,
+                                                   SEXP out,
+                                                   R_xlen_t out_idx)
+{
+const unsigned char *data=MVL_CONTEXT_DATA(ctx);
+LIBMVL_OFFSET64 data_size=MVL_CONTEXT_DATA_SIZE(ctx);
+LIBMVL_OFFSET64 code, level_idx, len;
+
+if(data==NULL)
+	error("Invalid MVL enum data");
+
+if(source_idx>=mvl_vector_length(vec))
+	error("Enum source index is out of range");
+
+if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT8)
+	code=mvl_vector_data_uint8(vec)[source_idx];
+else if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT16)
+	code=mvl_vector_data_uint16(vec)[source_idx];
+else if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT32)
+	code=mvl_vector_data_uint32(vec)[source_idx];
+else {
+	error("Invalid enum vector type");
+	return;
+	}
+
+if(code==0) {
+	SET_STRING_ELT(out, out_idx, NA_STRING);
+	return;
+	}
+
+if(code>nlevels) {
+	error("Enum code is outside the levels vector");
+	SET_STRING_ELT(out, out_idx, NA_STRING);
+	return;
+	}
+
+level_idx=code-1;
+
+if(mvl_packed_list_validate_entry(levels, data, data_size,
+                                  level_idx)!=0)
+	error("Invalid enum level");
+
+if(mvl_packed_list_is_na(levels, data, level_idx)) {
+	SET_STRING_ELT(out, out_idx, NA_STRING);
+	return;
+	}
+
+len=mvl_packed_list_get_entry_bytelength(levels, level_idx);
+if(len>(LIBMVL_OFFSET64)INT_MAX)
+	error("Enum level is too long for R");
+
+SET_STRING_ELT(out, out_idx,
+	mkCharLenU(mvl_packed_list_get_entry(levels, data, level_idx),
+	           (int)len));
 }
 
 /* This function accepts vectors in variety of formats */
@@ -643,6 +709,46 @@ for(i=0;i<xlength(offsets);i++) {
 			SET_VECTOR_ELT(ans, i, v);
 			UNPROTECT(1);
 			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			unsigned char *data=MVL_CONTEXT_DATA(libraries[idx].ctx);
+			LIBMVL_OFFSET64 data_size=MVL_CONTEXT_DATA_SIZE(libraries[idx].ctx);
+			LIBMVL_OFFSET64 levels_offset, nlevels;
+			LIBMVL_VECTOR *levels;
+			int err;
+		
+			if(data==NULL || data_size<sizeof(LIBMVL_VECTOR_HEADER))
+				error("Invalid MVL enum data");
+		
+			if(N>(LIBMVL_OFFSET64)R_XLEN_T_MAX)
+				error("Enum result is too long for R");
+		
+			levels_offset=mvl_vector_enum_levels(vec);
+			if(levels_offset==0)
+				error("Enum has no levels vector");
+		
+			if((err=mvl_validate_vector_type(levels_offset,
+			                                 LIBMVL_PACKED_LIST64,
+			                                 data, data_size))!=0)
+				error("Invalid enum levels vector");
+		
+			levels=(LIBMVL_VECTOR *)(data+levels_offset);
+			nlevels=mvl_vector_nentries(levels);
+		
+			v=PROTECT(allocVector(STRSXP, (R_xlen_t)N));
+		
+			INDEX_LOOP(
+				READ_VECTORS_NAME(read_enum_string_at)(
+					libraries[idx].ctx, vec, levels, nlevels,
+					j0, v, (R_xlen_t)j),
+				SET_STRING_ELT(v, (R_xlen_t)j, NA_STRING)
+			);
+		
+			SET_VECTOR_ELT(ans, i, v);
+			UNPROTECT(1);
+			break;
+			}
 		default:
 			warning("Unknown vector type");
 			SET_VECTOR_ELT(ans, i, R_NilValue);
