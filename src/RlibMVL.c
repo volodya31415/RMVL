@@ -1240,7 +1240,7 @@ for(i=0;i<xlength(offsets);i++) {
 	m=mvl_vector_length(vec);
 	for(j=0;j<N;j++) {
 		k=v_idx[j];
-		if((k<0) || (k>m)) {
+		if((k<0) || (k>=m)) {
 			UNPROTECT(1);
 			error("Index is out of range");
 			free(v_idx);
@@ -1288,16 +1288,16 @@ for(i=0;i<xlength(offsets);i++) {
 		case LIBMVL_VECTOR_INT64:
 			v=PROTECT(allocVector(RAWSXP, N*field_size));
 			pc=RAW(v);
-			for(j=0;j<N*field_size;j+=field_size)
-				memcpy(&(pc[j]), &(mvl_vector_data_int64(vec)[v_idx[j]]), field_size);
+			for(j=0;j<N;j++)
+				memcpy(&(pc[j*field_size]), &(mvl_vector_data_int64(vec)[v_idx[j]]), field_size);
 			SET_VECTOR_ELT(ans, i, v);
 			UNPROTECT(1);			
 			break;
 		case LIBMVL_VECTOR_FLOAT:
 			v=PROTECT(allocVector(RAWSXP, N*field_size));
 			pc=RAW(v);
-			for(j=0;j<N*field_size;j+=field_size)
-				memcpy(&(pc[j]), &(mvl_vector_data_float(vec)[v_idx[j]]), field_size);
+			for(j=0;j<N;j++)
+				memcpy(&(pc[j*field_size]), &(mvl_vector_data_float(vec)[v_idx[j]]), field_size);
 			SET_VECTOR_ELT(ans, i, v);
 			UNPROTECT(1);			
 			break;
@@ -1674,7 +1674,8 @@ for(i=0;i<xlength(offsets);i++) {
 					break; \
 				case LIBMVL_VECTOR_FLOAT: \
 					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						LIBMVL_OFFSET64 j0=indexR2c(mvl_vector_data_float(vec_idx)[j], N0); \
+						float vpidx=mvl_vector_data_float(vec_idx)[j]; \
+						LIBMVL_OFFSET64 j0=isfinite(vpidx) ? indexR2c(vpidx, N0) : N0; \
 						if(j0<N0) { \
 							line ;\
 							} else { \
@@ -3342,6 +3343,63 @@ if(vec==NULL) {
 	
 if(get_indices(indices, vec, &N_idx, &v_idx)) {
 	error("Invalid indices");
+	return(R_NilValue);
+	}
+
+if(mvl_vector_type(vec)==LIBMVL_VECTOR_OFFSET64) {
+#if 0 /* TODO */
+	LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
+	if(cache==NULL) {
+		error("Out of memory");
+		return(R_NilValue);
+		}
+	mvl_recompute_named_list_hash(cache);
+
+	#define REWRITE_BUF_SIZE (1024*1024)
+
+	strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
+	if(strvec==NULL) {
+		error("Out of memory");
+		UNPROTECT(1);
+		return(R_NilValue);
+		}
+
+	for(LIBMVL_OFFSET64 j=0;j<mvl_vector_length(vec);j+=REWRITE_BUF_SIZE) {
+
+		for(int i=0;i+j<mvl_vector_length(vec) && i<REWRITE_BUF_SIZE;i++) {
+			int err;
+			if((err=mvl_validate_vector2(libraries[data_idx].ctx, mvl_vector_data_offset(vec)[j+i]))) {
+				error("Malformed string vector");
+				strvec[i]=mvl_write_cached_string(libraries[idx].ctx, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
+				continue;
+				}
+			LIBMVL_VECTOR *vec2=get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[j+i]);
+			char *ch=(char *)mvl_vector_data_uint8(vec2);
+			long long len=mvl_vector_length(vec2);
+
+			if(mvl_string_is_na(ch, len)) {
+				strvec[i]=mvl_write_cached_string(libraries[idx].ctx, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
+				continue;
+				}
+
+			strvec[i]=mvl_find_list_entry(cache, len, ch);
+			if(strvec[i]!=LIBMVL_NULL_OFFSET)continue;
+
+			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, len, ch, 0);
+			mvl_add_list_entry(cache, len, ch, strvec[i]);
+			}
+		i=j+(REWRITE_BUF_SIZE>=mvl_vector_length(vec) ? mvl_vector_length(vec)-j : REWRITE_BUF_SIZE);
+		mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, offset, vec_idx, i, strvec);
+		vec_idx+=i;
+		}
+
+	free(strvec);
+	#undef REWRITE_BUF_SIZE
+	mvl_free_named_list(cache);
+
+#endif
+
+	error("Unsupported indexing into OFFSET64 vector");
 	return(R_NilValue);
 	}
 	
