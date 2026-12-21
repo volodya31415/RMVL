@@ -51,17 +51,21 @@ extern "C" {
  */
 
 
-#define LIBMVL_VECTOR_UINT8	1       
-#define LIBMVL_VECTOR_INT32	2        
-#define LIBMVL_VECTOR_INT64	3     
-#define LIBMVL_VECTOR_FLOAT	4       
-#define LIBMVL_VECTOR_DOUBLE	5       
-#define LIBMVL_VECTOR_OFFSET64	100    
-#define LIBMVL_VECTOR_CSTRING	101    
+#define LIBMVL_VECTOR_UINT8	1
+#define LIBMVL_VECTOR_INT32	2
+#define LIBMVL_VECTOR_INT64	3
+#define LIBMVL_VECTOR_FLOAT	4
+#define LIBMVL_VECTOR_DOUBLE	5
+#define LIBMVL_VECTOR_OFFSET64	100
+#define LIBMVL_VECTOR_CSTRING	101
 
 #define LIBMVL_PACKED_LIST64 	102     
 #define LIBMVL_VECTOR_CHECKSUM 	103
 
+/* ENUMS */
+#define LIBMVL_VECTOR_ENUM_STRING_UINT8			104
+#define LIBMVL_VECTOR_ENUM_STRING_UINT16		105
+#define LIBMVL_VECTOR_ENUM_STRING_UINT32		106
 
 #define LIBMVL_VECTOR_POSTAMBLE1 1000		/* Old format using DIRECTORY_ENTRY */
 #define LIBMVL_VECTOR_POSTAMBLE2 1001		/* New format using named list */
@@ -124,6 +128,15 @@ typedef struct {
 	LIBMVL_OFFSET64 metadata;
 	} LIBMVL_VECTOR_HEADER;
 
+/*! @brief This structure describes the header of MVL vector with up to 5 additional 64-bit auxiliary fields. It is basically LIBMVL_VECTOR without the actual data
+ */
+typedef struct {
+		LIBMVL_OFFSET64 length;
+		int type;
+		int reserved;
+		LIBMVL_OFFSET64 aux[5];
+		LIBMVL_OFFSET64 metadata;
+		} LIBMVL_AUX64_VECTOR_HEADER;
 
 /*!
  *  @def LIBMVL_CHECKSUM_ALGORITHM_INTERNAL1_HASH64
@@ -463,13 +476,17 @@ void mvl_close(LIBMVL_CONTEXT *ctx);
 void mvl_write_preamble(LIBMVL_CONTEXT *ctx);
 void mvl_write_postamble(LIBMVL_CONTEXT *ctx);
 
-/*! @brief Return type of data from a pointer to LIBMVL_VECTOR 
+/*! @brief Return type of data from a pointer to LIBMVL_VECTOR
  */
 #define mvl_vector_type(data)   (((LIBMVL_VECTOR_HEADER *)(data))->type)
 
-/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR 
+/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR
  */
 #define mvl_vector_length(data)   (((LIBMVL_VECTOR_HEADER *)(data))->length)
+
+/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR
+ */
+#define mvl_vector_enum_levels(data)   (((LIBMVL_AUX64_VECTOR_HEADER *)(data))->aux[0])
 
 /*! @brief Return number of entries in the vector. Currently this is the same as mvl_vector_length() for all types except LIBMVL_PACKED_LIST64
  *  @param vec pointer to start of the vector
@@ -535,42 +552,89 @@ return((mvl_vector_type(vec0)==LIBMVL_PACKED_LIST64) ? N-1 : N);
 
 /*! @brief This function returns 0 if the offset into data points to a valid vector, or a negative error code otherwise. 
  *  @param offset an offset into memory mapped data where the LIBMVL_VECTOR is located
+ *  @param expected_type  expected vector type, -1 if any type will do
  *  @param data  pointer to beginning of memory mapped data
  *  @param data_size an upper limit for valid offsets - usually the size of mapped MVL file.
  *  if data_size is set to ~0LLU the checks are bypassed
  */
-static inline int mvl_validate_vector(LIBMVL_OFFSET64 offset, const void *data, LIBMVL_OFFSET64 data_size) {
+static inline int mvl_validate_vector_type(LIBMVL_OFFSET64 offset, int expected_type, const void *data, LIBMVL_OFFSET64 data_size) 
+{
 LIBMVL_VECTOR *vec;
 int element_size;
+int type;
 /* data_size should have been validated earlier during image load */
 if(offset>data_size-sizeof(LIBMVL_VECTOR_HEADER))return(LIBMVL_ERR_INVALID_OFFSET);
 vec=(LIBMVL_VECTOR *)&(((unsigned char *)data)[offset]);
 
-if(!(element_size=mvl_element_size(mvl_vector_type(vec))))return LIBMVL_ERR_UNKNOWN_TYPE;
+if(expected_type<0) {
+	type=mvl_vector_type(vec);
+	} else {
+	type=expected_type;
+	if(type!=mvl_vector_type(vec)) {
+		return LIBMVL_ERR_UNKNOWN_TYPE;
+		}
+	}
+
+if(!(element_size=mvl_element_size(type)))return LIBMVL_ERR_UNKNOWN_TYPE;
 
 if(mvl_vector_length(vec)*element_size>data_size-offset-sizeof(LIBMVL_VECTOR_HEADER))return(LIBMVL_ERR_INVALID_LENGTH);
 
-if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64) {
-	if(mvl_vector_length(vec)<1)return(LIBMVL_ERR_INVALID_LENGTH);
-	/* We check the first and last pointer of the packed list, as checking all the entries is inefficient
-	 * A valid packed list will have all entries in increasing order, which is easy to check at the point of use
-	 */
-	LIBMVL_OFFSET64 offset2=mvl_vector_data_offset(vec)[0];
-	LIBMVL_VECTOR *vec2;
-	if(offset2 < sizeof(LIBMVL_VECTOR_HEADER) || offset2>data_size)return(LIBMVL_ERR_INVALID_OFFSET);
-
-	vec2=(LIBMVL_VECTOR *)&(((unsigned char *)data)[offset2-sizeof(LIBMVL_VECTOR_HEADER)]);
-
-	if(mvl_vector_type(vec2)!=LIBMVL_VECTOR_UINT8)return(LIBMVL_ERR_UNKNOWN_TYPE);
-	if(mvl_vector_length(vec2)>data_size-offset2)return(LIBMVL_ERR_INVALID_LENGTH);
+switch(type) {
+	case LIBMVL_PACKED_LIST64: {
+		if(mvl_vector_length(vec)<1)return(LIBMVL_ERR_INVALID_LENGTH);
+		/* We check the first and last pointer of the packed list, as checking all the entries is inefficient
+		 * A valid packed list will have all entries in increasing order, which is easy to check at the point of use
+		 */
+		LIBMVL_OFFSET64 offset2=mvl_vector_data_offset(vec)[0];
+		LIBMVL_VECTOR *vec2;
+		if(offset2 < sizeof(LIBMVL_VECTOR_HEADER) || offset2>data_size)return(LIBMVL_ERR_INVALID_OFFSET);
 	
-	LIBMVL_OFFSET64 offset3=mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1];
-	if((offset3<offset2) || (offset3-offset2>mvl_vector_length(vec2)))return(LIBMVL_ERR_INVALID_OFFSET);
+		vec2=(LIBMVL_VECTOR *)&(((unsigned char *)data)[offset2-sizeof(LIBMVL_VECTOR_HEADER)]);
 	
-	return(0);
+		if(mvl_vector_type(vec2)!=LIBMVL_VECTOR_UINT8)return(LIBMVL_ERR_UNKNOWN_TYPE);
+		if(mvl_vector_length(vec2)>data_size-offset2)return(LIBMVL_ERR_INVALID_LENGTH);
+		
+		LIBMVL_OFFSET64 offset3=mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1];
+		if((offset3<offset2) || (offset3-offset2>mvl_vector_length(vec2)))return(LIBMVL_ERR_INVALID_OFFSET);
+		
+		return(0);
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+		int err;
+		LIBMVL_OFFSET64 levels_offset=mvl_vector_enum_levels(vec);
+		if((err=mvl_validate_vector_type(levels_offset, LIBMVL_PACKED_LIST64, data, data_size))) {
+			return(err);
+			}
+		if(mvl_vector_type(&(((unsigned char *)data)[levels_offset]))!=LIBMVL_PACKED_LIST64) {
+			return(LIBMVL_ERR_UNKNOWN_TYPE);
+			}
+		return(0);
+		}
 	}
 
 return(0);
+}
+
+/*! @brief This function returns 0 if the offset into data points to a valid vector, or a negative error code otherwise. 
+ *  @param offset an offset into memory mapped data where the LIBMVL_VECTOR is located
+ *  @param data  pointer to beginning of memory mapped data
+ *  @param data_size an upper limit for valid offsets - usually the size of mapped MVL file.
+ *  if data_size is set to ~0LLU the checks are bypassed
+ */
+static inline int mvl_validate_vector(LIBMVL_OFFSET64 offset, const void *data, LIBMVL_OFFSET64 data_size) 
+{
+return(mvl_validate_vector_type(offset, -1, data, data_size));
+}
+
+/*! @brief A convenience version of mvl_validate_vector() that uses data and data_size from MVL context. This function returns 0 if the offset into data points to a valid vector, or a negative error code otherwise. 
+ *  @param ctx  MVL context pointer
+ *  @param offset an offset into memory mapped data where the LIBMVL_VECTOR is located
+ *  @param expected_type  expected vector type, -1 if any type will do
+ */
+static inline int mvl_validate_vector2_type(LIBMVL_CONTEXT *ctx, LIBMVL_OFFSET64 offset, int expected_type) {
+return(mvl_validate_vector_type(offset, expected_type, MVL_CONTEXT_DATA(ctx), MVL_CONTEXT_DATA_SIZE(ctx)));
 }
 
 /*! @brief A convenience version of mvl_validate_vector() that uses data and data_size from MVL context. This function returns 0 if the offset into data points to a valid vector, or a negative error code otherwise. 

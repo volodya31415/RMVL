@@ -1622,17 +1622,12 @@ if(data==NULL) {
 	}
 
 
-if((err=mvl_validate_vector(metadata_offset, data, data_size))!=0) {
+if((err=mvl_validate_vector_type(metadata_offset, LIBMVL_VECTOR_OFFSET64, data, data_size))!=0) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
 	return(NULL);
 	}
 
 d=(char *)data;
-
-if(mvl_vector_type(&(d[metadata_offset]))!=LIBMVL_VECTOR_OFFSET64) {
-	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
-	return(NULL);
-	}
 
 p=&(d[metadata_offset]);
 
@@ -1693,17 +1688,12 @@ if(data==NULL) {
 	}
 
 
-if((err=mvl_validate_vector(offset, data, data_size))!=0) {
+if((err=mvl_validate_vector_type(offset, LIBMVL_VECTOR_OFFSET64, data, data_size))!=0) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
 	return(NULL);
 	}
 
 d=(char *)data;
-
-if(mvl_vector_type(&(d[offset]))!=LIBMVL_VECTOR_OFFSET64){
-	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
-	return(NULL);
-	}
 
 Lattr=mvl_read_attributes_list(ctx, data, data_size, mvl_vector_metadata_offset(&(d[offset])));
 if(Lattr==NULL)return(NULL);
