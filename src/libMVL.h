@@ -496,10 +496,6 @@ void mvl_write_postamble(LIBMVL_CONTEXT *ctx);
  */
 #define mvl_vector_length(data)   (((LIBMVL_VECTOR_HEADER *)(data))->length)
 
-/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR
- */
-#define mvl_vector_enum_levels(data)   (((LIBMVL_AUX64_VECTOR_HEADER *)(data))->aux[0])
-
 /*! @brief Return number of entries in the vector. Currently this is the same as mvl_vector_length() for all types except LIBMVL_PACKED_LIST64
  *  @param vec pointer to start of the vector
  */
@@ -531,6 +527,12 @@ return((mvl_vector_type(vec0)==LIBMVL_PACKED_LIST64) ? N-1 : N);
  *  @def mvl_vector_data_uint8(data)
  * 	Access UINT8 array of LIBMVL_VECTOR
  * 	
+ *  @def mvl_vector_data_uint16(data)
+ * 	Access UINT16 array of LIBMVL_VECTOR
+ * 	
+ *  @def mvl_vector_data_uint32(data)
+ * 	Access UINT32 array of LIBMVL_VECTOR
+ * 	
  *  @def mvl_vector_data_int32(data)
  * 	Access INT32 array of LIBMVL_VECTOR
  * 	
@@ -551,11 +553,17 @@ return((mvl_vector_type(vec0)==LIBMVL_PACKED_LIST64) ? N-1 : N);
  */
 
 #define mvl_vector_data_uint8(data)	((unsigned char *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
+#define mvl_vector_data_uint16(data)	((unsigned short *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
+#define mvl_vector_data_uint32(data)	((unsigned int *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_int32(data)	((int *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_int64(data)	((long long int *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_float(data)	((float *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_double(data)	((double *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_offset(data)	((LIBMVL_OFFSET64 *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
+
+/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR
+ */
+#define mvl_vector_enum_levels(data)   (((LIBMVL_AUX64_VECTOR_HEADER *)(data))->aux[0])
 
 /*! @brief Return offset to metadata of given LIBMVL_VECTOR
  */
