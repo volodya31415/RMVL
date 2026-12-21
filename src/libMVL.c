@@ -222,10 +222,6 @@ if(sizeof(LIBMVL_OFFSET64)!=8) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
 	}
 
-if(sizeof(LIBMVL_OFFSET64)!=8) {
-	mvl_set_error(ctx, LIBMVL_ERR_INVALID_OFFSET);
-	}
-
 return(ctx);
 }
 
