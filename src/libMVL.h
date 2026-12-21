@@ -198,6 +198,8 @@ typedef struct {
 	LIBMVL_VECTOR_HEADER header;
 	union {
 		unsigned char b[8];
+		unsigned short u16[4];
+		unsigned int u32[2];
 		int i[2];
 		long long i64[1];
 		float f[2];
@@ -219,22 +221,30 @@ typedef union {
 		};
 		struct {
 		LIBMVL_VECTOR_HEADER header1;
-		int i[];
+		unsigned short u16[];
 		};
 		struct {
 		LIBMVL_VECTOR_HEADER header2;
-		long long i64[];
+		unsigned int u32[];
 		};
 		struct {
 		LIBMVL_VECTOR_HEADER header3;
-		float f[];
+		int i[];
 		};
 		struct {
 		LIBMVL_VECTOR_HEADER header4;
-		double d[];
+		long long i64[];
 		};
 		struct {
 		LIBMVL_VECTOR_HEADER header5;
+		float f[];
+		};
+		struct {
+		LIBMVL_VECTOR_HEADER header6;
+		double d[];
+		};
+		struct {
+		LIBMVL_VECTOR_HEADER header7;
 		LIBMVL_OFFSET64 offset[];
 		};
 	} LIBMVL_VECTOR;
@@ -368,9 +378,11 @@ const char * mvl_strerror(LIBMVL_CONTEXT *ctx);
 #define LIBMVL_NULL_OFFSET 	0
 
 
+LIBMVL_OFFSET64 mvl_write_vector_vh(LIBMVL_CONTEXT *ctx, LIBMVL_VECTOR_HEADER *vh, const void *data);
 LIBMVL_OFFSET64 mvl_write_vector(LIBMVL_CONTEXT *ctx, int type, LIBMVL_OFFSET64 length, const void *data, LIBMVL_OFFSET64 metadata);
 
 /* This is identical to mvl_write_vector() except that it allows to reserve space for more data than is supplied. */
+LIBMVL_OFFSET64 mvl_start_write_vector_vh(LIBMVL_CONTEXT *ctx, LIBMVL_VECTOR_HEADER *vh, LIBMVL_OFFSET64 length, const void *data);
 LIBMVL_OFFSET64 mvl_start_write_vector(LIBMVL_CONTEXT *ctx, int type, LIBMVL_OFFSET64 expected_length, LIBMVL_OFFSET64 length, const void *data, LIBMVL_OFFSET64 metadata);
 /* Rewrite data in already written vector with offset base_offset */
 /* In particular this allows vectors to be built up in pieces, by calling mvl_start_write_vector first */

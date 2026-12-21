@@ -360,6 +360,48 @@ mvl_write(ctx, sizeof(ctx->tmp_postamble), &ctx->tmp_postamble);
 
 /*!  @brief Write complete MVL vector
  *   @param ctx MVL context pointer that has been initialized for writing
+ *   @param vh pointer to fully formed LIBMVL_VECTOR_HEADER
+ *   @param data  pointer to data
+ *   @return an offset into the file, suitable for adding to MVL file directory, or to other MVL objects
+ */
+LIBMVL_OFFSET64 mvl_write_vector_vh(LIBMVL_CONTEXT *ctx, LIBMVL_VECTOR_HEADER *vh, const void *data)
+{
+LIBMVL_OFFSET64 byte_length;
+int padding;
+unsigned char *zeros;
+off_t offset;
+
+
+byte_length=vh->length*mvl_element_size(vh->type);
+if(byte_length<=0) {
+	mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
+	return(LIBMVL_NULL_OFFSET);
+	}
+padding=ctx->alignment-((byte_length+sizeof(*vh)) & (ctx->alignment-1));
+padding=padding & (ctx->alignment-1);
+
+offset=do_ftello(ctx->f);
+
+if(offset<0) {
+	perror("mvl_write_vector_vh");
+	mvl_set_error(ctx, LIBMVL_ERR_FTELL);
+	return(LIBMVL_NULL_OFFSET);
+	}
+
+mvl_write(ctx, sizeof(*vh), vh);
+mvl_write(ctx, byte_length, data);
+
+if(padding>0) {
+	zeros=alloca(padding);
+	memset(zeros, 0, padding);
+	mvl_write(ctx, padding, zeros);
+	}
+
+return(offset);
+}
+
+/*!  @brief Write complete MVL vector
+ *   @param ctx MVL context pointer that has been initialized for writing
  *   @param type MVL data type
  *   @param length number of elements to write
  *   @param data  pointer to data
@@ -374,18 +416,59 @@ unsigned char *zeros;
 off_t offset;
 
 memset(&(ctx->tmp_vh), 0, sizeof(ctx->tmp_vh));
-
-byte_length=length*mvl_element_size(type);
-if(byte_length<=0) {
-	mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
-	return(LIBMVL_NULL_OFFSET);
-	}
-padding=ctx->alignment-((byte_length+sizeof(ctx->tmp_vh)) & (ctx->alignment-1));
-padding=padding & (ctx->alignment-1);
-
 ctx->tmp_vh.length=length;
 ctx->tmp_vh.type=type;
 ctx->tmp_vh.metadata=metadata;
+
+return(mvl_write_vector_vh(ctx, &(ctx->tmp_vh), data));
+}
+
+/*!  @brief Begin write of MVL vector. This is only needed if the vector has to be written in parts, such as due to memory constraints.
+ *   @param ctx MVL context pointer that has been initialized for writing
+ *   @param vh pointer to fully formed LIBMVL_VECTOR_HEADER
+ *   @param length number of elements to write
+ *   @param data  pointer to data
+ *   @return an offset into the file, suitable for adding to MVL file directory, or to other MVL objects
+ */
+LIBMVL_OFFSET64 mvl_start_write_vector_vh(LIBMVL_CONTEXT *ctx, LIBMVL_VECTOR_HEADER *vh, LIBMVL_OFFSET64 length, const void *data)
+{
+LIBMVL_OFFSET64 byte_length, total_byte_length, expected_length;
+int padding;
+unsigned char *zeros;
+off_t offset;
+
+expected_length=vh->length;
+
+if(length>expected_length) {
+	mvl_set_error(ctx, LIBMVL_ERR_INVALID_PARAMETER);
+	return(LIBMVL_NULL_OFFSET);
+	}
+
+
+switch(vh->type) {
+	case LIBMVL_VECTOR_CSTRING:
+	case LIBMVL_VECTOR_UINT8:
+		byte_length=length;
+		total_byte_length=expected_length;
+		break;
+	case LIBMVL_VECTOR_INT32:
+	case LIBMVL_VECTOR_FLOAT:
+		byte_length=length*4;
+		total_byte_length=expected_length*4;
+		break;
+	case LIBMVL_VECTOR_INT64:
+	case LIBMVL_VECTOR_DOUBLE:
+	case LIBMVL_VECTOR_OFFSET64:
+	case LIBMVL_PACKED_LIST64:
+		byte_length=length*8;
+		total_byte_length=expected_length*8;
+		break;
+	default:
+		mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
+		return(LIBMVL_NULL_OFFSET);
+	}
+padding=ctx->alignment-((total_byte_length+sizeof(*vh)) & (ctx->alignment-1));
+padding=padding & (ctx->alignment-1);
 
 offset=do_ftello(ctx->f);
 
@@ -395,8 +478,19 @@ if(offset<0) {
 	return(LIBMVL_NULL_OFFSET);
 	}
 
-mvl_write(ctx, sizeof(ctx->tmp_vh), &ctx->tmp_vh);
-mvl_write(ctx, byte_length, data);
+if(do_fallocate(ctx->f, offset, sizeof(*vh)+total_byte_length+padding)) {
+	mvl_set_error(ctx, LIBMVL_ERR_INCOMPLETE_WRITE);
+	return(LIBMVL_NULL_OFFSET);
+	}
+
+mvl_write(ctx, sizeof(*vh), vh);
+if(byte_length>0)mvl_write(ctx, byte_length, data);
+if(total_byte_length>byte_length) {
+	if(fseeko(ctx->f, total_byte_length-byte_length, SEEK_CUR)<0) {
+		mvl_set_error(ctx, LIBMVL_ERR_CANNOT_SEEK);
+		return(LIBMVL_NULL_OFFSET);
+		}
+	}
 
 if(padding>0) {
 	zeros=alloca(padding);
@@ -431,64 +525,11 @@ if(length>expected_length) {
 
 memset(&(ctx->tmp_vh), 0, sizeof(ctx->tmp_vh));
 
-switch(type) {
-	case LIBMVL_VECTOR_CSTRING:
-	case LIBMVL_VECTOR_UINT8:
-		byte_length=length;
-		total_byte_length=expected_length;
-		break;
-	case LIBMVL_VECTOR_INT32:
-	case LIBMVL_VECTOR_FLOAT:
-		byte_length=length*4;
-		total_byte_length=expected_length*4;
-		break;
-	case LIBMVL_VECTOR_INT64:
-	case LIBMVL_VECTOR_DOUBLE:
-	case LIBMVL_VECTOR_OFFSET64:
-	case LIBMVL_PACKED_LIST64:
-		byte_length=length*8;
-		total_byte_length=expected_length*8;
-		break;
-	default:
-		mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
-		return(LIBMVL_NULL_OFFSET);
-	}
-padding=ctx->alignment-((total_byte_length+sizeof(ctx->tmp_vh)) & (ctx->alignment-1));
-padding=padding & (ctx->alignment-1);
-
 ctx->tmp_vh.length=expected_length;
 ctx->tmp_vh.type=type;
 ctx->tmp_vh.metadata=metadata;
 
-offset=do_ftello(ctx->f);
-
-if(offset<0) {
-	perror("mvl_write_vector");
-	mvl_set_error(ctx, LIBMVL_ERR_FTELL);
-	return(LIBMVL_NULL_OFFSET);
-	}
-
-if(do_fallocate(ctx->f, offset, sizeof(ctx->tmp_vh)+total_byte_length+padding)) {
-	mvl_set_error(ctx, LIBMVL_ERR_INCOMPLETE_WRITE);
-	return(LIBMVL_NULL_OFFSET);
-	}
-
-mvl_write(ctx, sizeof(ctx->tmp_vh), &ctx->tmp_vh);
-if(byte_length>0)mvl_write(ctx, byte_length, data);
-if(total_byte_length>byte_length) {
-	if(fseeko(ctx->f, total_byte_length-byte_length, SEEK_CUR)<0) {
-		mvl_set_error(ctx, LIBMVL_ERR_CANNOT_SEEK);
-		return(LIBMVL_NULL_OFFSET);
-		}
-	}
-
-if(padding>0) {
-	zeros=alloca(padding);
-	memset(zeros, 0, padding);
-	mvl_write(ctx, padding, zeros);
-	}
-
-return(offset);
+return(mvl_start_write_vector_vh(ctx, &(ctx->tmp_vh), length, data));
 }
 
 /*!  @brief Write more data to MVL vector that has been previously created with mvl_start_write_vector()
