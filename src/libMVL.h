@@ -81,7 +81,11 @@ static inline int mvl_element_size(int type)
 switch(type) {
 	case LIBMVL_VECTOR_UINT8:
 	case LIBMVL_VECTOR_CSTRING:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 		return 1;
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		return 2;
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 	case LIBMVL_VECTOR_INT32:
 	case LIBMVL_VECTOR_FLOAT:
 		return 4;
@@ -561,7 +565,7 @@ return((mvl_vector_type(vec0)==LIBMVL_PACKED_LIST64) ? N-1 : N);
 #define mvl_vector_data_double(data)	((double *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 #define mvl_vector_data_offset(data)	((LIBMVL_OFFSET64 *)(((const char *) data)+sizeof(LIBMVL_VECTOR_HEADER)))
 
-/*! @brief Return number of elements from a pointer to LIBMVL_VECTOR
+/*! @brief Return offset to vector holding enum levels from a pointer to LIBMVL_VECTOR
  */
 #define mvl_vector_enum_levels(data)   (((LIBMVL_AUX64_VECTOR_HEADER *)(data))->aux[0])
 
