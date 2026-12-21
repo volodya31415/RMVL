@@ -946,8 +946,13 @@ for(i=0;i<xlength(offsets);i++) {
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_CSTRING:
 		case LIBMVL_VECTOR_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 			d_ans[i]=mvl_vector_length(vec);
 			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+			d_ans[i]=mvl_vector_length(vec)*2.0;
+			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 		case LIBMVL_VECTOR_INT32:
 		case LIBMVL_VECTOR_FLOAT:
 			d_ans[i]=mvl_vector_length(vec)*4.0;
@@ -1182,7 +1187,7 @@ for(i=0;i<xlength(offsets);i++) {
 			UNPROTECT(1);
 			break;
 		default:
-			warning("Unknown vector type");
+			warning("Unsupported vector type");
 			SET_VECTOR_ELT(ans, i, R_NilValue);
 			break;
 		}
@@ -1335,7 +1340,7 @@ for(i=0;i<xlength(offsets);i++) {
 			UNPROTECT(1);
 			break;
 		default:
-			warning("Unknown vector type");
+			warning("Unsupported vector type");
 			SET_VECTOR_ELT(ans, i, R_NilValue);
 			break;
 		}
@@ -2197,6 +2202,144 @@ switch(type) {
 
 		mvl_free_named_list(cache);
 		free(strvec);
+		break;
+		}
+	case 10004:
+		{
+		LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
+		if(cache==NULL) {
+			error("Out of memory");
+			return(R_NilValue);
+			}
+		mvl_recompute_named_list_hash(cache);
+
+		/* Compute levels */
+		for(i=0;i<xlength(data);i++) {
+			SEXP sch=STRING_ELT(data, i);
+			long long len;
+			if(sch==NA_STRING) {
+				continue;
+				} else {
+				ch=CHAR(sch);
+				len=xlength(sch);
+				}
+			if(mvl_find_list_entry(cache, len, ch))continue;
+			mvl_add_list_entry(cache, len, ch, 1);
+			}
+
+		if(cache->free>=(1LL<<32)) {
+			mvl_free_named_list(cache);
+			error("Too many string levels");
+			return(R_NilValue);			
+			}
+
+		/* TODO: sort levels */
+
+		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
+
+		int enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT8;
+		
+		if(cache->free>=(1<<16))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT32;
+			else
+		if(cache->free>=(1<<8))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT16;
+
+		LIBMVL_OFFSET64 N=xlength(data);
+		
+		switch(enum_type) {
+			case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+				{
+				unsigned char *codes=calloc(N, sizeof(*codes));
+				if(codes==NULL) {
+					mvl_free_named_list(cache);
+					error("Out of memory");
+					return(R_NilValue);
+					}
+				for(i=0;i<N;i++) {
+					SEXP sch=STRING_ELT(data, i);
+					long long len;
+					if(sch==NA_STRING) {
+						codes[i]=0;
+						continue;
+						} else {
+						ch=CHAR(sch);
+						len=xlength(sch);
+						}
+		
+					codes[i]=mvl_find_list_entry(cache, len, ch);
+					}
+				strvec=(LIBMVL_OFFSET64 *)codes;
+				break;
+				}
+			case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+				{
+				unsigned short *codes=calloc(N, sizeof(*codes));
+				if(codes==NULL) {
+					mvl_free_named_list(cache);
+					error("Out of memory");
+					return(R_NilValue);
+					}
+				for(i=0;i<N;i++) {
+					SEXP sch=STRING_ELT(data, i);
+					long long len;
+					if(sch==NA_STRING) {
+						codes[i]=0;
+						continue;
+						} else {
+						ch=CHAR(sch);
+						len=xlength(sch);
+						}
+		
+					codes[i]=mvl_find_list_entry(cache, len, ch);
+					}
+				strvec=(LIBMVL_OFFSET64 *)codes;
+				break;
+				}
+			case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+				{
+				unsigned int *codes=calloc(N, sizeof(*codes));
+				if(codes==NULL) {
+					mvl_free_named_list(cache);
+					error("Out of memory");
+					return(R_NilValue);
+					}
+				for(i=0;i<N;i++) {
+					SEXP sch=STRING_ELT(data, i);
+					long long len;
+					if(sch==NA_STRING) {
+						codes[i]=0;
+						continue;
+						} else {
+						ch=CHAR(sch);
+						len=xlength(sch);
+						}
+		
+					codes[i]=mvl_find_list_entry(cache, len, ch);
+					}
+				strvec=(LIBMVL_OFFSET64 *)codes;
+				break;
+				}
+			default:
+				error("Internal error", __FUNCTION__, __LINE__);
+				return(R_NilValue);
+				break;
+			}
+
+		LIBMVL_OFFSET64 levels_offset=mvl_write_packed_list(libraries[idx].ctx, cache->free, cache->tag_length, cache->tag, 0);
+			
+		LIBMVL_AUX64_VECTOR_HEADER vh;
+
+		memset(&vh, 0, sizeof(vh));
+		
+		vh.length=N;
+		vh.type=enum_type;
+		vh.aux[0]=levels_offset;
+		vh.metadata=*moffset;
+
+		offset=mvl_write_vector_vh(libraries[idx].ctx, (LIBMVL_VECTOR_HEADER *)&vh, strvec);
+
+		mvl_free_named_list(cache);
+		free(strvec);
+		
 		break;
 		}
 	default:

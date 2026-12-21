@@ -1470,6 +1470,9 @@ MVL_TYPE_NAME[[100]]<-"OFFSET64"
 MVL_TYPE_NAME[[101]]<-"CSTRING"
 MVL_TYPE_NAME[[102]]<-"STRVEC"
 MVL_TYPE_NAME[[103]]<-"CHECKSUM64"
+MVL_TYPE_NAME[[104]]<-"STRING_ENUM8"
+MVL_TYPE_NAME[[105]]<-"STRING_ENUM16"
+MVL_TYPE_NAME[[106]]<-"STRING_ENUM32"
 
 mvl_type_name<-function(x) {
 	y<-lapply(x, function(xx){tt<-unlist(MVL_TYPE_NAME[xx]) ; if(is.null(tt) || length(tt)<1)return(paste0("UNKNOWN_TYPE(", xx, ")")); return(tt)})

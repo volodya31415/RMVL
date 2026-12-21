@@ -2442,6 +2442,62 @@ for(j=0;j<vec_count;j++) {
 				}
 			break;
 			}
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			LIBMVL_VECTOR *levels;
+			LIBMVL_OFFSET64 levels_offset, nlevels;
+			int err;
+		
+			if(vec_data==NULL)return -6;
+			if(vec_data[j]==NULL)return -7;
+		
+			levels_offset=mvl_vector_enum_levels(vec[j]);
+		
+			levels=(LIBMVL_VECTOR *)((unsigned char *)vec_data[j]+levels_offset);
+			nlevels=mvl_vector_nentries(levels);
+		
+			for(i=0;i<indices_count;i++) {
+				LIBMVL_OFFSET64 code, level_idx, len;
+				const unsigned char *s;
+		
+				/* Codes are stored inline after the enum vector header. */
+				switch(mvl_vector_type(vec[j])) {
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+						code=mvl_vector_data_uint8(vec[j])[indices[i]];
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+						code=mvl_vector_data_uint16(vec[j])[indices[i]];
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+						code=mvl_vector_data_uint32(vec[j])[indices[i]];
+						break;
+					default:
+						return(-1);
+				}
+		
+				if(code==0) {
+					/* Match the existing packed-list NA representation. */
+					hash[i]=mvl_accumulate_hash64(hash[i],
+						(const unsigned char *)MVL_NA_STRING,
+						MVL_NA_STRING_LENGTH);
+					continue;
+					}
+		
+				if(code>nlevels)
+					return(-9); /* code outside the levels dictionary */
+		
+				level_idx=code-1;
+		
+				if(mvl_packed_list_validate_entry(levels, vec_data[j],
+				                                  vec_data_length[j],
+				                                  level_idx)!=0)
+					return(-8);
+		
+				hash[i]=mvl_accumulate_hash64(hash[i], mvl_packed_list_get_entry(levels, vec_data[j], level_idx), mvl_packed_list_get_entry_bytelength(levels, level_idx));
+				}
+			break;
+			}
 		default:
 			return(-1);
 		}
@@ -3503,6 +3559,88 @@ switch(mvl_vector_type(vec)) {
 			stats->scale=0.0;
 		break;
 		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+		unsigned char a0, a1, b;
+		unsigned char *pd=mvl_vector_data_uint8(vec);
+		LIBMVL_OFFSET64 nrepeat;
+		unsigned char prev;
+		a0=pd[0];
+		a1=a0;
+		prev=a0;
+		nrepeat=0;
+		for(LIBMVL_OFFSET64 i=1;i<mvl_vector_length(vec);i++) {
+			b=pd[i];
+			if(b>a1)a1=b;
+			if(b<a0)a0=b;
+			if(b!=prev) {
+				nrepeat++;
+				prev=b;
+				}
+			}
+		nrepeat++;
+		stats->nrepeat=nrepeat;
+		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
+		stats->max=-1;
+		stats->min=1;
+		stats->center=0.0;
+		stats->scale=0.0;
+		break;
+		}		
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+		unsigned short a0, a1, b;
+		unsigned short *pd=mvl_vector_data_uint16(vec);
+		LIBMVL_OFFSET64 nrepeat;
+		unsigned short prev;
+		a0=pd[0];
+		a1=a0;
+		prev=a0;
+		nrepeat=0;
+		for(LIBMVL_OFFSET64 i=1;i<mvl_vector_length(vec);i++) {
+			b=pd[i];
+			if(b>a1)a1=b;
+			if(b<a0)a0=b;
+			if(b!=prev) {
+				nrepeat++;
+				prev=b;
+				}
+			}
+		nrepeat++;
+		stats->nrepeat=nrepeat;
+		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
+		stats->max=-1;
+		stats->min=1;
+		stats->center=0.0;
+		stats->scale=0.0;
+		break;
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+		unsigned int a0, a1, b;
+		unsigned int *pd=mvl_vector_data_uint32(vec);
+		LIBMVL_OFFSET64 nrepeat;
+		unsigned int prev;
+		a0=pd[0];
+		a1=a0;
+		prev=a0;
+		nrepeat=0;
+		for(LIBMVL_OFFSET64 i=1;i<mvl_vector_length(vec);i++) {
+			b=pd[i];
+			if(b>a1)a1=b;
+			if(b<a0)a0=b;
+			if(b!=prev) {
+				nrepeat++;
+				prev=b;
+				}
+			}
+		nrepeat++;
+		stats->nrepeat=nrepeat;
+		stats->average_repeat_length=(1.0*mvl_vector_length(vec))/nrepeat;
+		stats->max=-1;
+		stats->min=1;
+		stats->center=0.0;
+		stats->scale=0.0;
+		break;
+		}
+		
 	default:
 		stats->max=-1;
 		stats->min=1;

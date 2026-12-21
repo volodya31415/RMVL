@@ -8,6 +8,176 @@
 #define READ_VECTORS_NAME(a) READ_VECTORS_NAME3(a, RV_SUFFIX)
 #endif
 
+/* Returns v with one PROTECT held. */
+static SEXP READ_VECTORS_NAME(read_enum_string_as_factor)(LIBMVL_CONTEXT *ctx,
+                                                 LIBMVL_VECTOR *vec,
+                                                 LIBMVL_OFFSET64 offset)
+{
+const unsigned char *data=MVL_CONTEXT_DATA(ctx);
+LIBMVL_OFFSET64 data_size=MVL_CONTEXT_DATA_SIZE(ctx);
+LIBMVL_OFFSET64 n=mvl_vector_length(vec);
+LIBMVL_OFFSET64 levels_offset, nlevels, k;
+LIBMVL_VECTOR *levels;
+SEXP v, level_values, class;
+int err, *out;
+
+if(data==NULL || data_size<sizeof(LIBMVL_VECTOR_HEADER))
+	error("Invalid MVL enum data");
+
+if((err=mvl_validate_vector2(ctx, offset))!=0)
+	error("Invalid enum vector");
+
+levels_offset=mvl_vector_enum_levels(vec);
+if(levels_offset==0)
+	error("Enum has no levels vector");
+
+if((err=mvl_validate_vector_type(levels_offset,
+                                 LIBMVL_PACKED_LIST64,
+                                 data, data_size))!=0)
+	error("Invalid enum levels vector");
+
+levels=(LIBMVL_VECTOR *)(data+levels_offset);
+nlevels=mvl_vector_nentries(levels);
+
+/* R factor codes are signed integers. */
+if(n>(LIBMVL_OFFSET64)R_XLEN_T_MAX ||
+   nlevels>(LIBMVL_OFFSET64)INT_MAX)
+	error("Enum is too large for an R factor");
+
+v=PROTECT(allocVector(INTSXP, (R_xlen_t)n));
+level_values=PROTECT(allocVector(STRSXP, (R_xlen_t)nlevels));
+out=INTEGER(v);
+
+/* Construct the sorted levels attribute. */
+for(k=0;k<nlevels;k++) {
+	LIBMVL_OFFSET64 len;
+
+	if(mvl_packed_list_validate_entry(levels, data, data_size, k)!=0)
+		error("Invalid enum level");
+
+	/* Code 0 is reserved for NA; NA is not a factor level. */
+	if(mvl_packed_list_is_na(levels, data, k))
+		error("NA is not a valid enum level");
+
+	len=mvl_packed_list_get_entry_bytelength(levels, k);
+	if(len>(LIBMVL_OFFSET64)INT_MAX)
+		error("Enum level is too long for R");
+
+	SET_STRING_ELT(level_values, (R_xlen_t)k,
+		mkCharLenU(mvl_packed_list_get_entry(levels, data, k),
+		           (int)len));
+	}
+
+/* Convert inline codes to R factor codes. */
+for(k=0;k<n;k++) {
+	LIBMVL_OFFSET64 code;
+
+	if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT8)
+		code=mvl_vector_data_uint8(vec)[k];
+	else if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT16)
+		code=mvl_vector_data_uint16(vec)[k];
+	else
+		code=mvl_vector_data_uint32(vec)[k];
+
+	if(code==0) {
+		out[k]=NA_INTEGER;
+		}
+	else {
+		if(code>nlevels)
+			error("Enum code is outside the levels vector");
+		out[k]=(int)code; /* codes are 1-based */
+		}
+	}
+
+setAttrib(v, R_LevelsSymbol, level_values);
+
+class=PROTECT(allocVector(STRSXP, 1));
+SET_STRING_ELT(class, 0, mkChar("factor"));
+classgets(v, class);
+
+/* Leave v protected; release level_values and class. */
+UNPROTECT(2);
+return(v);
+}
+
+/* Returns v with one PROTECT held. */
+static SEXP READ_VECTORS_NAME(read_enum_string_as_character)(LIBMVL_CONTEXT *ctx,
+                                                 LIBMVL_VECTOR *vec,
+                                                 LIBMVL_OFFSET64 offset)
+{
+const unsigned char *data=MVL_CONTEXT_DATA(ctx);
+LIBMVL_OFFSET64 data_size=MVL_CONTEXT_DATA_SIZE(ctx);
+LIBMVL_OFFSET64 n=mvl_vector_length(vec);
+LIBMVL_OFFSET64 levels_offset, nlevels, k;
+LIBMVL_VECTOR *levels;
+SEXP v;
+int err;
+
+if(data==NULL || data_size<sizeof(LIBMVL_VECTOR_HEADER))
+	error("Invalid MVL enum data");
+
+if((err=mvl_validate_vector2(ctx, offset))!=0)
+	error("Invalid enum vector");
+
+levels_offset=mvl_vector_enum_levels(vec);
+if(levels_offset==0)
+	error("Enum has no levels vector");
+
+if((err=mvl_validate_vector_type(levels_offset,
+                                 LIBMVL_PACKED_LIST64,
+                                 data, data_size))!=0)
+	error("Invalid enum levels vector");
+
+levels=(LIBMVL_VECTOR *)(data+levels_offset);
+nlevels=mvl_vector_nentries(levels);
+
+if(n>(LIBMVL_OFFSET64)R_XLEN_T_MAX)
+	error("Enum is too long for R");
+
+v=PROTECT(allocVector(STRSXP, (R_xlen_t)n));
+
+for(k=0;k<n;k++) {
+	LIBMVL_OFFSET64 code, level_idx, len;
+
+	if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT8)
+		code=mvl_vector_data_uint8(vec)[k];
+	else if(mvl_vector_type(vec)==LIBMVL_VECTOR_ENUM_STRING_UINT16)
+		code=mvl_vector_data_uint16(vec)[k];
+	else
+		code=mvl_vector_data_uint32(vec)[k];
+
+	if(code==0) {
+		SET_STRING_ELT(v, (R_xlen_t)k, NA_STRING);
+		continue;
+		}
+
+	if(code>nlevels)
+		error("Enum code is outside the levels vector");
+
+	level_idx=code-1;
+
+	if(mvl_packed_list_validate_entry(levels, data, data_size,
+	                                  level_idx)!=0)
+		error("Invalid enum level");
+
+	/* Match packed-list NA handling. */
+	if(mvl_packed_list_is_na(levels, data, level_idx)) {
+		SET_STRING_ELT(v, (R_xlen_t)k, NA_STRING);
+		continue;
+		}
+
+	len=mvl_packed_list_get_entry_bytelength(levels, level_idx);
+	if(len>(LIBMVL_OFFSET64)INT_MAX)
+		error("Enum level is too long for R");
+
+	SET_STRING_ELT(v, (R_xlen_t)k,
+		mkCharLenU(mvl_packed_list_get_entry(levels, data, level_idx),
+		           (int)len));
+	}
+
+return(v);
+}
+
 SEXP READ_VECTORS_NAME(read_vectors)(SEXP idx0, SEXP offsets)
 {
 int idx;
@@ -145,6 +315,13 @@ for(i=0;i<xlength(offsets);i++) {
 					SET_STRING_ELT(v, j, mkCharLenU(mvl_packed_list_get_entry(vec, MVL_CONTEXT_DATA(libraries[idx].ctx), j), len));
 					}
 				}
+			SET_VECTOR_ELT(ans, i, v);
+			UNPROTECT(1);
+			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+			v=READ_VECTORS_NAME(read_enum_string_as_character)(libraries[idx].ctx, vec, offset);
 			SET_VECTOR_ELT(ans, i, v);
 			UNPROTECT(1);
 			break;
@@ -481,5 +658,3 @@ return(ans);
 #undef READ_VECTORS_NAME
 #undef READ_VECTORS_NAME2
 #undef READ_VECTORS_NAME3
-
-
