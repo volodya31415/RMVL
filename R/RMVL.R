@@ -985,7 +985,7 @@ mvl_class<-function(x) {
 			else
 		if(st[["type"]] %in% c(3,4,5))return("numeric")
 			else
-		if(st[["type"]] %in% c(102))return("character")
+		if(st[["type"]] %in% c(102,201,202,203,204,205))return("character")
 		return("MVL_OBJECT")
 		}
 	return(m[["class"]])
@@ -1470,9 +1470,11 @@ MVL_TYPE_NAME[[100]]<-"OFFSET64"
 MVL_TYPE_NAME[[101]]<-"CSTRING"
 MVL_TYPE_NAME[[102]]<-"STRVEC"
 MVL_TYPE_NAME[[103]]<-"CHECKSUM64"
-MVL_TYPE_NAME[[104]]<-"STRING_ENUM8"
-MVL_TYPE_NAME[[105]]<-"STRING_ENUM16"
-MVL_TYPE_NAME[[106]]<-"STRING_ENUM32"
+MVL_TYPE_NAME[[201]]<-"STRING_ENUM2"
+MVL_TYPE_NAME[[202]]<-"STRING_ENUM4"
+MVL_TYPE_NAME[[203]]<-"STRING_ENUM8"
+MVL_TYPE_NAME[[204]]<-"STRING_ENUM16"
+MVL_TYPE_NAME[[205]]<-"STRING_ENUM32"
 
 mvl_type_name<-function(x) {
 	y<-lapply(x, function(xx){tt<-unlist(MVL_TYPE_NAME[xx]) ; if(is.null(tt) || length(tt)<1)return(paste0("UNKNOWN_TYPE(", xx, ")")); return(tt)})

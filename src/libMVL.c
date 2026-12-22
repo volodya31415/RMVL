@@ -448,11 +448,17 @@ if(length>expected_length) {
 switch(vh->type) {
 	case LIBMVL_VECTOR_CSTRING:
 	case LIBMVL_VECTOR_UINT8:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 		byte_length=length;
 		total_byte_length=expected_length;
 		break;
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		byte_length=length*2;
+		total_byte_length=expected_length*2;
+		break;
 	case LIBMVL_VECTOR_INT32:
 	case LIBMVL_VECTOR_FLOAT:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 		byte_length=length*4;
 		total_byte_length=expected_length*4;
 		break;

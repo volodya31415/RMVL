@@ -146,53 +146,53 @@ if(length>0) {
 #ifdef __WIN32__
 	p->f_handle=(HANDLE)_get_osfhandle(fileno(p->f));
 	if(p->f_handle==NULL) {
-		error("Cannot obtain Win32 file handle for \"%s\"", fn);
 		fclose(p->f);
 		p->f=NULL;
 		mvl_free_context(p->ctx);
 		p->ctx=NULL;
+		error("Cannot obtain Win32 file handle for \"%s\"", fn);
 		return(R_NilValue);
 		}
 	
 	p->f_map_handle=CreateFileMappingA(p->f_handle, NULL, PAGE_READONLY, 0, 0, NULL);
 	if(p->f_map_handle==NULL) {
-		error("Cannot obtain Win32 file mapping object for \"%s\"", fn);
 		fclose(p->f);
 		p->f=NULL;
 		mvl_free_context(p->ctx);
 		p->ctx=NULL;
+		error("Cannot obtain Win32 file mapping object for \"%s\"", fn);
 		return(R_NilValue);
 		}
 		
 	data=MapViewOfFile(p->f_map_handle, FILE_MAP_READ, 0, 0, length);
 	if(data==NULL) {
-		error("Cannot create Win32 File mapping view for \"%s\"", fn);
 		fclose(p->f);
 		p->f=NULL;
 		mvl_free_context(p->ctx);
 		p->ctx=NULL;
+		error("Cannot create Win32 File mapping view for \"%s\"", fn);
 		return(R_NilValue);
 		}
 
 #else
 	data=mmap(NULL, length, PROT_READ, MAP_SHARED, fileno(p->f), 0);
 	if(data==MAP_FAILED) {
-		error("Memory mapping MVL library for \"%s\": %s", fn, strerror(errno));
 		fclose(p->f);
 		p->f=NULL;
 		mvl_free_context(p->ctx);
 		p->ctx=NULL;
+		error("Memory mapping MVL library for \"%s\": %s", fn, strerror(errno));
 		return(R_NilValue);
 		}
 #endif
 	mvl_clear_error(p->ctx);
 	mvl_load_image(p->ctx, data, length);
 	if(mvl_get_error(p->ctx)) {
-		error("Loading MVL image for \"%s\": %s", fn, strerror(errno));
 		fclose(p->f);
 		p->f=NULL;
 		mvl_free_context(p->ctx);
 		p->ctx=NULL;
+		error("Loading MVL image for \"%s\": %s", fn, strerror(errno));
 		return(R_NilValue);
 		}
 	fseek(p->f, 0, SEEK_END);
@@ -266,9 +266,9 @@ if(new_length>0) {
 #ifdef __WIN32__
 	p->f_handle=(HANDLE)_get_osfhandle(fileno(p->f));
 	if(p->f_handle==NULL) {
-		error("Cannot obtain Win32 file handle");
 		fclose(p->f);
 		p->f=NULL;
+		error("Cannot obtain Win32 file handle");
 		return(R_NilValue);
 		}
 	
@@ -278,17 +278,17 @@ if(new_length>0) {
 	
 	p->f_map_handle=CreateFileMappingA(p->f_handle, NULL, PAGE_READONLY, 0, 0, NULL);
 	if(p->f_map_handle==NULL) {
-		error("Cannot obtain Win32 file mapping object");
 		fclose(p->f);
 		p->f=NULL;
+		error("Cannot obtain Win32 file mapping object");
 		return(R_NilValue);
 		}
 		
 	p->ctx->data=MapViewOfFile(p->f_map_handle, FILE_MAP_READ, 0, 0, p->ctx->data_size);
 	if(p->ctx->data==NULL) {
-		error("Cannot create Win32 File mapping view");
 		fclose(p->f);
 		p->f=NULL;
+		error("Cannot create Win32 File mapping view");
 		return(R_NilValue);
 		}
 
@@ -608,6 +608,7 @@ switch(TYPEOF(indices)) {
 				for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=mvl_vector_data_float(vec)[m]-1;
 				break;
 			default:
+				free(v_idx);
 				error("Cannot interpret MVL object as indices");
 				return(-3);
 				break;
@@ -1247,8 +1248,8 @@ for(i=0;i<xlength(offsets);i++) {
 		k=v_idx[j];
 		if((k<0) || (k>=m)) {
 			UNPROTECT(1);
-			error("Index is out of range");
 			free(v_idx);
+			error("Index is out of range");
 			return(R_NilValue);
 			}
 		}
@@ -1272,8 +1273,8 @@ for(i=0;i<xlength(offsets);i++) {
 			//SET_VECTOR_ELT(ans, i, mkCharLenU(mvl_vector_data_uint8(v), mvl_vector_length(vec)));
 			break;
 		case LIBMVL_VECTOR_CSTRING:
-			error("String subset not supported");
 			free(v_idx);
+			error("String subset not supported");
 			return(R_NilValue);
 			v=PROTECT(allocVector(STRSXP, 1));
 			/* TODO: check that vector length is within R limits */
@@ -1599,8 +1600,8 @@ for(i=0;i<xlength(offsets);i++) {
 					N=mvl_vector_length(vec_idx);
 					break;
 				default:
-					error("Cannot interpret MVL object as indices");
 					UNPROTECT(1);
+					error("Cannot interpret MVL object as indices");
 					return(R_NilValue);
 					break;
 				}
@@ -1625,8 +1626,8 @@ for(i=0;i<xlength(offsets);i++) {
 			} 
 		default:
 			N=0;
-			error("Cannot handle R index type %d", TYPEOF(indicies));
 			UNPROTECT(1);
+			error("Cannot handle R index type %d", TYPEOF(indicies));
 			return(R_NilValue);
 			break; 
 		}
@@ -2118,9 +2119,9 @@ switch(type) {
 		strvec2=calloc(xlength(data), sizeof(*strvec2));
 		strlen2=calloc(xlength(data), sizeof(*strlen2));
 		if(strvec2==NULL || strlen2==NULL) {
-			error("Out of memory");
 			free(strvec2);
 			free(strlen2);
+			error("Out of memory");
 			return(R_NilValue);
 			}
 		for(i=0;i<xlength(data);i++) {
@@ -2608,7 +2609,7 @@ switch(type) {
 		break;
 		
 	default:
-		error("write_vector: unknown type %d", type);
+		error("write_vector: unsupported type %d", type);
 		return(R_NilValue);
 	}
 ans=PROTECT(allocVector(REALSXP, 1));
@@ -2922,6 +2923,8 @@ LIBMVL_VECTOR *vec;
 
 SEXP ans, class;
 
+int enum_type=0;
+
 if(length(idx0)!=1) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
@@ -2955,13 +2958,23 @@ if(length(type0)!=1) {
 	}
 type=INTEGER(type0)[0];
 
-if(type==10003) {
-	cache=mvl_create_named_list(100);
-	if(cache==NULL) {
-		error("Out of memory");
-		return(R_NilValue);
+switch(type) {
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+	case 10003:
+	case 10004:
+	 	{
+		cache=mvl_create_named_list(100);
+		if(cache==NULL) {
+			error("Out of memory");
+			return(R_NilValue);
+			}
+		mvl_recompute_named_list_hash(cache);
+		break;
 		}
-	mvl_recompute_named_list_hash(cache);
+	default:
+		break;
 	}
 
 
@@ -3001,8 +3014,8 @@ for(k=0;k<xlength(data_list);k++) {
 	vec=get_mvl_vector(data_idx, data_offset);
 	
 	if(vec==NULL) {
-		error("Invalid MVL object in data list");
 		if(cache!=NULL)mvl_free_named_list(cache);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 	if(mvl_vector_type(vec)!=type) {
@@ -3029,14 +3042,36 @@ for(k=0;k<xlength(data_list);k++) {
 				break;
 			case 10003: /* list of strings */
 				if(mvl_vector_type(vec)!=LIBMVL_VECTOR_OFFSET64) {
-					error("Cannot convert MVL object to list of strings");
 					mvl_free_named_list(cache);
+					error("Cannot convert MVL object to list of strings");
 					return(R_NilValue);
 					}
 				total_length+=mvl_vector_length(vec);
 				break;
+			case LIBMVL_VECTOR_ENUM_STRING_UINT8: 
+			case LIBMVL_VECTOR_ENUM_STRING_UINT16: 
+			case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
+			case 10004:
+				switch(mvl_vector_type(vec)) {
+					case LIBMVL_PACKED_LIST64: {
+						total_length+=mvl_vector_length(vec)-1;
+						break;
+						}
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8: 
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16: 
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
+						{
+						total_length+=mvl_vector_length(vec);
+						break;
+						}
+					default:
+						mvl_free_named_list(cache);
+						error("Cannot convert MVL object to list of strings");
+						return(R_NilValue);
+					}
+				break;
 			default:
-				error("Internal conversion between types of MVL objects not supported yet");
+				error("Internal conversion between types of MVL objects is not supported yet");
 				return(R_NilValue);
 			}
 		} else {
@@ -3064,6 +3099,171 @@ switch(type) {
 		vec_idx=0;
 		char_idx=0;
 		break;
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8: 
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16: 
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
+	case 10004:
+		{
+		for(k=0;k<xlength(data_list);k++) {
+			data=PROTECT(VECTOR_ELT(data_list, k));
+		
+			switch(TYPEOF(data)) {
+				case VECSXP: {
+				decode_mvl_object(data, &data_idx, &data_offset);
+				vec=get_mvl_vector(data_idx, data_offset);
+						
+				switch(mvl_vector_type(vec)) {
+					case LIBMVL_PACKED_LIST64:
+						pc=sizeof(LIBMVL_VECTOR_HEADER)+(unsigned char *)get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER));
+						if(pc==NULL) {
+							UNPROTECT(1);
+							error("Invalid packed list");
+							return(R_NilValue);
+							}
+						
+						for(i=0;i<mvl_vector_length(vec);i++) {
+							if(mvl_packed_list_validate_entry(vec, MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx), i))continue;
+							ch=(char *)mvl_packed_list_get_entry(vec, MVL_CONTEXT_DATA(libraries[data_idx].ctx), i);
+							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(vec, i);
+							if(mvl_string_is_na(ch, len))continue;
+							if(mvl_find_list_entry(cache, len, ch))continue;
+							mvl_add_list_entry(cache, len, ch, 1);							
+							}		
+		
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:{
+						LIBMVL_VECTOR *levels;
+						LIBMVL_OFFSET64 levels_offset, nlevels;
+						unsigned int code;
+						int err;
+										
+						levels_offset=mvl_vector_enum_levels(vec);
+					
+						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
+						nlevels=mvl_vector_nentries(levels);
+						
+						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
+							code=mvl_vector_data_uint8(vec)[i];
+							if(!code)continue;
+							if(code>nlevels)continue;
+							code--;
+							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
+							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+							if(mvl_find_list_entry(cache, len, ch))continue;
+							mvl_add_list_entry(cache, len, ch, 1);							
+							}
+						break;
+						}
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:{
+						LIBMVL_VECTOR *levels;
+						LIBMVL_OFFSET64 levels_offset, nlevels;
+						unsigned int code;
+						int err;
+										
+						levels_offset=mvl_vector_enum_levels(vec);
+					
+						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
+						nlevels=mvl_vector_nentries(levels);
+						
+						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
+							code=mvl_vector_data_uint16(vec)[i];
+							if(!code)continue;
+							if(code>nlevels)continue;
+							code--;
+							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
+							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+							if(mvl_find_list_entry(cache, len, ch))continue;
+							mvl_add_list_entry(cache, len, ch, 1);							
+							}
+						break;
+						}
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+						LIBMVL_VECTOR *levels;
+						LIBMVL_OFFSET64 levels_offset, nlevels;
+						unsigned int code;
+						int err;
+										
+						levels_offset=mvl_vector_enum_levels(vec);
+					
+						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
+						nlevels=mvl_vector_nentries(levels);
+						
+						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
+							code=mvl_vector_data_uint32(vec)[i];
+							if(!code)continue;
+							if(code>nlevels)continue;
+							code--;
+							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
+							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+							if(mvl_find_list_entry(cache, len, ch))continue;
+							mvl_add_list_entry(cache, len, ch, 1);							
+							}
+						break;
+						}
+								
+					default:
+						UNPROTECT(1);
+						error("Unsupported MVL object type to fuse");
+						return(R_NilValue);
+						break;
+					}
+				/* TODO */
+				UNPROTECT(1);
+				continue;
+				break;
+				}
+			case STRSXP: {
+				for(i=0;i<xlength(data);i++) {
+					SEXP sch=STRING_ELT(data, i);
+					long long len;
+					if(sch==NA_STRING) {
+						continue;
+						} else {
+						ch=CHAR(sch);
+						len=xlength(sch);
+						}
+					if(mvl_find_list_entry(cache, len, ch))continue;
+					mvl_add_list_entry(cache, len, ch, 1);
+					}
+				
+				}
+			}
+			
+			
+			UNPROTECT(1);
+			}
+		
+		if(cache->free>=(1LL<<32)) {
+			mvl_free_named_list(cache);
+			error("Too many string levels");
+			return(R_NilValue);			
+			}
+		
+		/* TODO sort levels */
+
+		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
+		
+		LIBMVL_OFFSET64 levels_offset=mvl_write_packed_list(libraries[idx].ctx, cache->free, cache->tag_length, cache->tag, 0);
+		
+		enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT8;
+                
+                if(cache->free>=(1<<16))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT32;
+                        else
+                if(cache->free>=(1<<8))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT16;
+		
+		LIBMVL_AUX64_VECTOR_HEADER vh;
+		memset(&vh, 0, sizeof(vh));
+		vh.type=enum_type; 
+		vh.length=total_length;
+		vh.aux[0]=levels_offset;
+		vh.metadata=*moffset;
+		offset=mvl_start_write_vector_vh(libraries[idx].ctx, (LIBMVL_VECTOR_HEADER *)&vh, 0, NULL);
+		vec_idx=0;
+		char_idx=0;
+		break;
+		}
 	default:
 		offset=mvl_start_write_vector(libraries[idx].ctx, type, total_length, 0, NULL, *moffset);
 		vec_idx=0;
@@ -3078,7 +3278,7 @@ for(k=0;k<xlength(data_list);k++) {
 		decode_mvl_object(data, &data_idx, &data_offset);
 		vec=get_mvl_vector(data_idx, data_offset);
 		
-		if(mvl_vector_type(vec)==type) {
+		if(mvl_vector_type(vec)==type && !(type==10004 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 			mvl_rewrite_vector(libraries[idx].ctx, type, offset, vec_idx, mvl_vector_length(vec), (mvl_vector_data_uint8(vec)));
 			vec_idx+=mvl_vector_length(vec);
 			UNPROTECT(1);
@@ -3097,8 +3297,8 @@ for(k=0;k<xlength(data_list);k++) {
 			case 10000:
 				pc=sizeof(LIBMVL_VECTOR_HEADER)+(unsigned char *)get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER));
 				if(pc==NULL) {
-					error("Invalid packed list");
 					UNPROTECT(1);
+					error("Invalid packed list");
 					return(R_NilValue);
 					}
 				mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1]-mvl_vector_data_offset(vec)[0], pc);
@@ -3108,8 +3308,8 @@ for(k=0;k<xlength(data_list);k++) {
 				
 				strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
 				if(strvec==NULL) {
-					error("Out of memory");
 					UNPROTECT(1);
+					error("Out of memory");
 					return(R_NilValue);
 					}
 				
@@ -3122,7 +3322,7 @@ for(k=0;k<xlength(data_list);k++) {
 					}
 					
 
-				/* TODO: all offsets need to shift by char_idx-mvl_vector_data_offset(vec)[0] */
+				/* ODOT: all offsets need to shift by char_idx-mvl_vector_data_offset(vec)[0] */
 
 				char_idx+=mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1]-mvl_vector_data_offset(vec)[0];
 				//Rprintf("s#2 %ld %ld\n", vec_idx, char_idx);
@@ -3141,8 +3341,8 @@ for(k=0;k<xlength(data_list);k++) {
 
 				strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
 				if(strvec==NULL) {
-					error("Out of memory");
 					UNPROTECT(1);
+					error("Out of memory");
 					return(R_NilValue);
 					}
 
@@ -3151,7 +3351,7 @@ for(k=0;k<xlength(data_list);k++) {
 					for(i=0;i+j<mvl_vector_length(vec) && i<REWRITE_BUF_SIZE;i++) {
 						int err;
 						if((err=mvl_validate_vector2(libraries[data_idx].ctx, mvl_vector_data_offset(vec)[j+i]))) {
-							error("Malformed string vector");
+							warning("Malformed string vector");
 							strvec[i]=mvl_write_cached_string(libraries[idx].ctx, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
 							continue;
 							}
@@ -3178,7 +3378,137 @@ for(k=0;k<xlength(data_list);k++) {
 				free(strvec);
 				#undef REWRITE_BUF_SIZE
 				break;
+			case LIBMVL_VECTOR_ENUM_STRING_UINT8: 
+			case LIBMVL_VECTOR_ENUM_STRING_UINT16: 
+			case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
+			case 10004: {
+				#define REWRITE_BUF_SIZE (1024*1024)
+				
+				#define REWRITE_VEC(type_in, data_in, type_out, data_out) \
+				LIBMVL_VECTOR *levels; \
+				LIBMVL_OFFSET64 levels_offset, nlevels; \
+				int err; \
+				\
+				if(mvl_vector_type(vec)!=type_in) { \
+					error("Internal error: vector types do not match %d vs %d", mvl_vector_type(vec), type_in); \
+					} \
+				levels_offset=mvl_vector_enum_levels(vec); \
+				if(levels_offset==0) \
+					error("Enum has no levels vector"); \
+				\
+				if((err=mvl_validate_vector_type(levels_offset, \
+				                                 LIBMVL_PACKED_LIST64, \
+				                                 MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx)))!=0) \
+					error("Invalid enum levels vector"); \
+				\
+				unsigned char *levels_data=(unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx); \
+				\
+				levels=(LIBMVL_VECTOR *)(levels_data+levels_offset); \
+				nlevels=mvl_vector_nentries(levels); \
+				\
+				data_out *buf=calloc(REWRITE_BUF_SIZE, sizeof(*buf)); \
+				data_in code; \
+				data_in *codes=(data_in *)mvl_vector_data_uint8(vec); \
+				\
+				if(buf==NULL) { \
+					UNPROTECT(1); \
+					error("Out of memory"); \
+					return(R_NilValue); \
+					} \
+				\
+				for(j=0;j<mvl_vector_length(vec);j+=REWRITE_BUF_SIZE) { \
+					\
+					for(i=0;i+j<mvl_vector_length(vec) && i<REWRITE_BUF_SIZE;i++) { \
+						code=codes[j+i]; \
+						if(!code) { \
+							buf[i]=0; \
+							continue; \
+							} \
+						code--; \
+						\
+						char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code); \
+						long long len=mvl_packed_list_get_entry_bytelength(levels, code); \
+						\
+						buf[i]=mvl_find_list_entry(cache, len, ch); \
+						} \
+					i=j+(REWRITE_BUF_SIZE>=mvl_vector_length(vec) ? mvl_vector_length(vec)-j : REWRITE_BUF_SIZE); \
+					mvl_rewrite_vector(libraries[idx].ctx, type_out, offset, vec_idx, i, buf); \
+					vec_idx+=i; \
+					} \
+				free(buf);
+				
+				switch(mvl_vector_type(vec)) {
+					case LIBMVL_PACKED_LIST64:
+						/* TODO */
+						break;						
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+						switch(enum_type) {
+							case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+								break;
+								}
+							default:
+								error("Internal error: unknown enum type %d", enum_type);
+								break;
+							}
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+						switch(enum_type) {
+							case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+								break;
+								}
+							default:
+								error("Internal error: unknown enum type %d", enum_type);
+								break;
+							}
+						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+						switch(enum_type) {
+							case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+								REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+								break;
+								}
+							default:
+								error("Internal error: unknown enum type %d", enum_type);
+								break;
+							}
+						break;
+						}
+					default:
+						error("Unsupported fuse of MVL_OBJECT into string enum");
+						break;						
+					}
 
+				#undef REWRITE_VEC
+				#undef REWRITE_BUF_SIZE
+				break;
+				}
+				
 			default:
 				break;
 			}
@@ -3261,16 +3591,16 @@ for(k=0;k<xlength(data_list);k++) {
 					free(idata);
 					break;
 				default:
-					error("can only write raw, double and integer to INT64");
 					UNPROTECT(1);
+					error("can only write raw, double and integer to INT64");
 					return(R_NilValue);
 				}
 			break;
 		case LIBMVL_VECTOR_FLOAT:
 			fdata=calloc(xlength(data), sizeof(*fdata));
 			if(fdata==NULL) {
-				error("Out of memory");
 				UNPROTECT(1);
+				error("Out of memory");
 				return(R_NilValue);
 				}
 			pd=REAL(data);
@@ -3362,8 +3692,8 @@ for(k=0;k<xlength(data_list);k++) {
 					vec_idx+=xlength(data);
 					break;
 				default:
-					error("can only write double, integer and raw to INT64 type 10002");
 					UNPROTECT(1);
+					error("can only write double, integer and raw to INT64 type 10002");
 					return(R_NilValue);
 				}
 			break;
@@ -3374,8 +3704,8 @@ for(k=0;k<xlength(data_list);k++) {
 
 			strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
 			if(strvec==NULL) {
-				error("Out of memory");
 				UNPROTECT(1);
+				error("Out of memory");
 				return(R_NilValue);
 				}
 
@@ -3405,9 +3735,13 @@ for(k=0;k<xlength(data_list);k++) {
 			free(strvec);
 			#undef REWRITE_BUF_SIZE
 			break;
+		case 10004: {
+			/* TODO */
+			break;
+			}
 		default:
-			error("write_vector: unknown type %d", type);
 			UNPROTECT(1);
+			error("write_vector: unknown type %d", type);
 			return(R_NilValue);
 		}
 	UNPROTECT(1);
@@ -3502,8 +3836,8 @@ if(mvl_vector_type(vec)==LIBMVL_VECTOR_OFFSET64) {
 
 	strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
 	if(strvec==NULL) {
-		error("Out of memory");
 		UNPROTECT(1);
+		error("Out of memory");
 		return(R_NilValue);
 		}
 
@@ -3512,7 +3846,7 @@ if(mvl_vector_type(vec)==LIBMVL_VECTOR_OFFSET64) {
 		for(int i=0;i+j<mvl_vector_length(vec) && i<REWRITE_BUF_SIZE;i++) {
 			int err;
 			if((err=mvl_validate_vector2(libraries[data_idx].ctx, mvl_vector_data_offset(vec)[j+i]))) {
-				error("Malformed string vector");
+				warning("Malformed string vector");
 				strvec[i]=mvl_write_cached_string(libraries[idx].ctx, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
 				continue;
 				}
@@ -3604,10 +3938,10 @@ vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vec_data_size=calloc(xlength(data_list), sizeof(*vec_data_size));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
 if(vec_data==NULL || vectors==NULL || vec_data_size==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_size);
 	free(vectors);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -3618,10 +3952,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vec_data_size);
 		free(vectors);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 		
@@ -3629,10 +3963,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 		vector_length=mvl_vector_nentries(vectors[k]);
 		} else {
 		if(vector_length!=mvl_vector_nentries(vectors[k])) {
-			error("Mismatched length %llu (expected %llu) for vector %llu", mvl_vector_length(vectors[k]), vector_length, k);
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Mismatched length %llu (expected %llu) for vector %llu", mvl_vector_length(vectors[k]), vector_length, k);
 			return(R_NilValue);
 			}
 		}
@@ -3647,19 +3981,19 @@ switch(TYPEOF(indices)) {
 		vec=get_mvl_vector(data_idx, data_offset);
 		
 		if(vec==NULL) {
-			error("Invalid MVL object or R vector passed as indices");
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Invalid MVL object or R vector passed as indices");
 			return(R_NilValue);
 			}
 		N=mvl_vector_length(vec);
 		v_idx=calloc(N, sizeof(*v_idx));
 		if(v_idx==NULL) {
-			error("Not enough memory");
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Not enough memory");
 			return(R_NilValue);
 			}
 		
@@ -3680,11 +4014,11 @@ switch(TYPEOF(indices)) {
 				for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=mvl_vector_data_float(vec)[m];
 				break;
 			default:
-				error("Cannot interpret MVL object as indices");
 				free(vec_data);
 				free(vec_data_size);
 				free(vectors);
 				free(v_idx);
+				error("Cannot interpret MVL object as indices");
 				return(R_NilValue);
 				break;
 			}
@@ -3693,10 +4027,10 @@ switch(TYPEOF(indices)) {
 		N=xlength(indices);
 		v_idx=calloc(N, sizeof(*v_idx));
 		if(v_idx==NULL) {
-			error("Not enough memory");
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Not enough memory");
 			return(R_NilValue);
 			}
 		pd=REAL(indices);
@@ -3706,10 +4040,10 @@ switch(TYPEOF(indices)) {
 		N=xlength(indices);
 		v_idx=calloc(N, sizeof(*v_idx));
 		if(v_idx==NULL) {
-			error("Not enough memory");
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Not enough memory");
 			return(R_NilValue);
 			}
 		pi=INTEGER(indices);
@@ -3720,29 +4054,29 @@ switch(TYPEOF(indices)) {
 		if(mvl_vector_type(vectors[0])==LIBMVL_PACKED_LIST64)N--;
 		v_idx=calloc(N, sizeof(*v_idx));
 		if(v_idx==NULL) {
-			error("Not enough memory");
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Not enough memory");
 			return(R_NilValue);
 			}
 		for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=m;
 		break;
 	default:
-		error("Cannot interpret R object as index");
 		free(vec_data);
 		free(vec_data_size);
 		free(vectors);
+		error("Cannot interpret R object as index");
 		return(R_NilValue);		
 	}
 	
 for(LIBMVL_OFFSET64 m=0;m<N;m++) {
 	if(v_idx[m]>=vector_length) {
-		error("Index %llu larger than vector length (%llu vs %llu)", m+1, v_idx[m]+1, vector_length);
 		free(v_idx);
 		free(vec_data);
 		free(vec_data_size);
 		free(vectors);
+		error("Index %llu larger than vector length (%llu vs %llu)", m+1, v_idx[m]+1, vector_length);
 		return(R_NilValue);				
 		}
 	}
@@ -3753,11 +4087,11 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	
 	for(LIBMVL_OFFSET64 m=0;m<N;m++) {
 		if(mvl_packed_list_validate_entry(vectors[k], vec_data[k], vec_data_size[k], v_idx[m])!=0) {
-			error("Invalid entry %llu in string vector %llu", m+1, k+1);
 			free(v_idx);
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
+			error("Invalid entry %llu in string vector %llu", m+1, k+1);
 			return(R_NilValue);				
 			}
 		}
@@ -3815,10 +4149,10 @@ vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vec_data_length=calloc(xlength(data_list), sizeof(*vec_data_length));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
 if(vec_data==NULL || vectors==NULL || vec_data_length==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -3828,10 +4162,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
-	free(vec_data_length);
+		free(vec_data_length);
 		free(vectors);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 	vec_data[k]=MVL_CONTEXT_DATA(libraries[data_idx].ctx);
@@ -3852,8 +4186,8 @@ if((err=mvl_hash_indices(N, v_idx, (LIBMVL_OFFSET64 *)pd, xlength(data_list), ve
 	free(vec_data_length);
 	free(vectors);
 	free(v_idx);
-	error("Error hashing indices, code %d", err);
 	UNPROTECT(1);
+	error("Error hashing indices, code %d", err);
 	return(R_NilValue);		
 	}
 po=(LIBMVL_OFFSET64 *)pd;
@@ -3921,12 +4255,12 @@ vectors=calloc(xlength(data_list), sizeof(*vectors));
 v_idx=calloc(N_BLOCK, sizeof(*v_idx));
 hash=calloc(N_BLOCK, sizeof(*v_idx));
 if(vec_data==NULL || vec_data_length==NULL || vectors==NULL || v_idx==NULL || hash==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
 	free(v_idx);
 	free(hash);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -3936,12 +4270,12 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vec_data_length);
 		free(vectors);
 		free(v_idx);
 		free(hash);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 		
@@ -4048,7 +4382,6 @@ count=calloc(N_BLOCK, sizeof(*count));
 first=calloc(N_BLOCK, sizeof(*first));
 prev=calloc(N_BLOCK, sizeof(*prev));
 if(vec_data==NULL || vec_data_length==NULL || vectors==NULL || v_idx==NULL || hash==NULL || first==NULL || prev==NULL || count==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
@@ -4057,6 +4390,7 @@ if(vec_data==NULL || vec_data_length==NULL || vectors==NULL || v_idx==NULL || ha
 	free(first);
 	free(prev);
 	free(count);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -4066,7 +4400,6 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vec_data_length);
 		free(vectors);
@@ -4075,6 +4408,7 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 		free(first);
 		free(prev);
 		free(count);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 		
@@ -4241,7 +4575,6 @@ count=calloc(block_length, sizeof(*count));
 first=calloc(block_length, sizeof(*first));
 prev=calloc(N_BLOCK, sizeof(*prev));
 if(vec_data==NULL || vectors==NULL || vstats==NULL || hash==NULL || first==NULL || prev==NULL || values==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vectors);
 	free(vstats);
@@ -4249,6 +4582,7 @@ if(vec_data==NULL || vectors==NULL || vstats==NULL || hash==NULL || first==NULL 
 	free(first);
 	free(prev);
 	free(values);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -4258,7 +4592,6 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vectors);
 		free(hash);
@@ -4266,6 +4599,7 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 		free(prev);
 		free(count);
 		free(values);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 	vec_data[k]=MVL_CONTEXT_DATA(libraries[data_idx].ctx);
@@ -4275,7 +4609,6 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 N=mvl_vector_length(vectors[0]);
 for(LIBMVL_OFFSET64 k=1;k<xlength(data_list);k++) {
 	if(mvl_vector_length(vectors[k])!=N) {
-		error("All MVL vectors should be equal length");
 		free(vec_data);
 		free(vectors);
 		free(hash);
@@ -4283,6 +4616,7 @@ for(LIBMVL_OFFSET64 k=1;k<xlength(data_list);k++) {
 		free(prev);
 		free(count);
 		free(values);
+		error("All MVL vectors should be equal length");
 		return(R_NilValue);
 		}
 	}
@@ -4451,7 +4785,6 @@ hash=calloc(N_BLOCK, sizeof(*hash));
 first_idx=calloc(block_length, sizeof(*first));
 prev=calloc(N_BLOCK, sizeof(*prev));
 if(vec_data==NULL || vectors==NULL || vstats==NULL || hash==NULL || first==NULL || prev==NULL || values==NULL || first_idx==NULL || first_idx_prev==NULL || first_hash==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vectors);
 	free(vstats);
@@ -4462,6 +4795,7 @@ if(vec_data==NULL || vectors==NULL || vstats==NULL || hash==NULL || first==NULL 
 	free(first_idx);
 	free(first_idx_prev);
 	free(first_hash);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -4471,7 +4805,6 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vectors);
 		free(hash);
@@ -4482,6 +4815,7 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 		free(first_idx);
 		free(first_idx_prev);
 		free(first_hash);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 	vec_data[k]=MVL_CONTEXT_DATA(libraries[data_idx].ctx);
@@ -4491,7 +4825,6 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 N=mvl_vector_length(vectors[0]);
 for(LIBMVL_OFFSET64 k=1;k<xlength(data_list);k++) {
 	if(mvl_vector_length(vectors[k])!=N) {
-		error("All MVL vectors should be equal length");
 		free(vec_data);
 		free(vectors);
 		free(hash);
@@ -4502,6 +4835,7 @@ for(LIBMVL_OFFSET64 k=1;k<xlength(data_list);k++) {
 		free(first_idx);
 		free(first_idx_prev);
 		free(first_hash);
+		error("All MVL vectors should be equal length");
 		return(R_NilValue);
 		}
 	}
@@ -4665,7 +4999,6 @@ UNPROTECT(2);
 return(ans);	
 
 cleanup1: {
-	error("Not enough memory");
 	free(vec_data);
 	free(vectors);
 	free(vstats);
@@ -4676,6 +5009,7 @@ cleanup1: {
 	free(first_idx);
 	free(first_idx_prev);
 	free(first_hash);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 }
@@ -4698,8 +5032,8 @@ switch(TYPEOF(sexp)) {
 		decode_mvl_object(sexp, &data_idx, &data_offset);
 		vec=get_mvl_vector(data_idx, data_offset);
 		if(vec==NULL) {
-			error("Provided vector is a list and not an MVL object");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Provided vector is a list and not an MVL object");
 			return;
 			}
 		mvl_normalize_vector(vec, stats, i0, i1, out);
@@ -4707,8 +5041,8 @@ switch(TYPEOF(sexp)) {
 	case REALSXP:
 		pd=REAL(sexp);
 		if(i1>xlength(sexp)) {
-			error("Vector lengths do not match");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Vector lengths do not match");
 			i1=xlength(sexp);
 			}
 		for(LIBMVL_OFFSET64 i=i0;i<i1;i++)
@@ -4717,16 +5051,16 @@ switch(TYPEOF(sexp)) {
 	case INTSXP:
 		pi=INTEGER(sexp);
 		if(i1>xlength(sexp)) {
-			error("Vector lengths do not match");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Vector lengths do not match");
 			i1=xlength(sexp);
 			}
 		for(LIBMVL_OFFSET64 i=i0;i<i1;i++)
 			out[i-i0]=pi[i]*scale+center;
 		return;
 	default:
-		error("Cannot handle R vector of type %d", TYPEOF(sexp));
 		memset(out, 0, (i1-i0)*sizeof(*out));
+		error("Cannot handle R vector of type %d", TYPEOF(sexp));
 		return;
 	}
 }
@@ -4753,24 +5087,24 @@ switch(TYPEOF(sexp)) {
 		decode_mvl_object(sexp, &data_idx, &data_offset);
 		vec=get_mvl_vector(data_idx, data_offset);
 		if(vec==NULL) {
-			error("Provided vector is a list and not an MVL object");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Provided vector is a list and not an MVL object");
 			return -1;
 			}
 		if(0 && mvl_vector_type(vec)!=expected_type) {
 			error("Vector types do not match: expected %d got %d", mvl_vector_type(vec), expected_type);
 			}
 		if((err=mvl_hash_range(i0, i1, out, 1, &vec, (void **)&(MVL_CONTEXT_DATA(libraries[data_idx].ctx)), &(MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx)), LIBMVL_ACCUMULATE_HASH))!=0) {
-			error("Error computing hashes (%d)", err);
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Error computing hashes (%d)", err);
 			return -1;
 			}
 		return 0;
 	case REALSXP:
 		pd=REAL(sexp);
 		if(i1>xlength(sexp)) {
-			error("Vector lengths do not match");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Vector lengths do not match");
 			i1=xlength(sexp);
 			}
 		switch(expected_type) {
@@ -4779,8 +5113,8 @@ switch(TYPEOF(sexp)) {
 				for(LIBMVL_OFFSET64 i=i0;i<i1;i++) {
 					dd=floor(pd[i]);
 					if(dd!=pd[i] && warn_once) {
-						error("numeric() values are not integer when quering integer vector");
 						warn_once=0;
+						warning("numeric() values are not integer when quering integer vector, this warning is only issued once");
 						}
 					da=dd;
 					out[i-i0]=mvl_accumulate_int64_hash64(out[i-i0], &(da), 1);
@@ -4804,8 +5138,8 @@ switch(TYPEOF(sexp)) {
 	case INTSXP:
 		pi=INTEGER(sexp);
 		if(i1>xlength(sexp)) {
-			error("Vector lengths do not match");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Vector lengths do not match");
 			i1=xlength(sexp);
 			}
 		switch(expected_type) {
@@ -4833,8 +5167,8 @@ switch(TYPEOF(sexp)) {
 		return 0;
 	case STRSXP:
 		if(i1>xlength(sexp)) {
-			error("Vector lengths do not match");
 			memset(out, 0, (i1-i0)*sizeof(*out));
+			error("Vector lengths do not match");
 			i1=xlength(sexp);
 			}
 		/* TODO: NA_STRING in R is just "NA" we might, or might not want to alter the code below */
@@ -4850,8 +5184,8 @@ switch(TYPEOF(sexp)) {
 		
 		return 0;
 	default:
-		error("Cannot handle R vector of type %d", TYPEOF(sexp));
 		memset(out, 0, (i1-i0)*sizeof(*out));
+		error("Cannot handle R vector of type %d", TYPEOF(sexp));
 		return 0;
 	}
 }
@@ -4981,12 +5315,12 @@ indices=calloc(indices_size, sizeof(*indices));
 ball=calloc(ball_size*Nbits, sizeof(*ball));
 
 if(values==NULL || query_mark==NULL || indices==NULL || ball==NULL) {
-	error("Not enough memory");
 	free(values);
 	free(query_mark);
 	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 	
@@ -5218,12 +5552,12 @@ for(long long b=0;b<ball_size; b++) {
 	}
 
 if(values==NULL || query_mark==NULL || indices==NULL || ball==NULL) {
-	error("Not enough memory");
 	free(values);
 	free(query_mark);
 	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 	
@@ -5405,8 +5739,8 @@ switch(mvl_vector_type(vec)) {
 		break;
 		}
 	default:
-		error("Cannot process MVL vector of type %d\n", mvl_vector_type(vec));
 		free(v_idx);
+		error("Cannot process MVL vector of type %d\n", mvl_vector_type(vec));
 		return(R_NilValue);
 	}
 	
@@ -5452,8 +5786,8 @@ switch(mvl_vector_type(vec)) {
 		break;
 		}
 	default:
-		error("Cannot process MVL vector of type %d\n", mvl_vector_type(vec));
 		free(v_idx);
+		error("Cannot process MVL vector of type %d\n", mvl_vector_type(vec));
 		return(R_NilValue);
 	}
 
@@ -5519,13 +5853,13 @@ vec_data1=calloc(xlength(data_list1), sizeof(*vec_data1));
 vec_data1_length=calloc(xlength(data_list1), sizeof(*vec_data1_length));
 vectors1=calloc(xlength(data_list1), sizeof(*vectors1));
 if(vec_data0==NULL || vec_data0_length==NULL || vectors0==NULL || vec_data1==NULL || vec_data1_length==NULL || vectors1==NULL) {
-	error("Not enough memory");
 	free(vec_data0);
 	free(vectors0);
 	free(vec_data1);
 	free(vectors1);
 	free(vec_data0_length);
 	free(vec_data1_length);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 	
@@ -5536,13 +5870,13 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list0);k++) {
 	vectors0[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors0[k]==NULL) {
-		error("Invalid MVL object in first data list");
 		free(vec_data0);
 		free(vectors0);
 		free(vec_data1);
 		free(vectors1);
 		free(vec_data0_length);
 		free(vec_data1_length);
+		error("Invalid MVL object in first data list");
 		return(R_NilValue);
 		}
 		
@@ -5554,13 +5888,13 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list0);k++) {
 	vectors1[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors1[k]==NULL) {
-		error("Invalid MVL object in second data list");
 		free(vec_data0);
 		free(vectors0);
 		free(vec_data1);
 		free(vectors1);
 		free(vec_data0_length);
 		free(vec_data1_length);
+		error("Invalid MVL object in second data list");
 		return(R_NilValue);
 		}
 		
@@ -5568,13 +5902,13 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list0);k++) {
 	vec_data1_length[k]=MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx);
 	
 	if(mvl_vector_type(vectors0[k])!=mvl_vector_type(vectors1[k])) {
-		error("Vector types do not match");
 		free(vec_data0);
 		free(vectors0);
 		free(vec_data1);
 		free(vectors1);
 		free(vec_data0_length);
 		free(vec_data1_length);
+		error("Vector types do not match");
 		return(R_NilValue);
 		}
 	}
@@ -5606,7 +5940,6 @@ if(get_indices(indices1, vectors1[0], &N1, &v_idx1)) {
 
 key_hash=calloc(N0, sizeof(*key_hash));
 if(key_hash==NULL) {
-	error("Not enough memory");
 	free(vec_data0);
 	free(vectors0);
 	free(vec_data1);
@@ -5615,6 +5948,7 @@ if(key_hash==NULL) {
 	free(v_idx1);
 	free(vec_data0_length);
 	free(vec_data1_length);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -5688,7 +6022,6 @@ if(key_last==NULL || key_match_indices==NULL || match_indices==NULL) {
 if((err=mvl_find_matches(N0, v_idx0, xlength(data_list0), vectors0, vec_data0, vec_data0_length, key_hash,
 	N1, v_idx1, xlength(data_list1), vectors1, vec_data1, vec_data1_length, hm,
 	key_last, pairs_size, key_match_indices, match_indices))) {
-	error("Error computing merge plan %d\n", err);
 	free(vec_data0);
 	free(vectors0);
 	free(vec_data1);
@@ -5702,6 +6035,7 @@ if((err=mvl_find_matches(N0, v_idx0, xlength(data_list0), vectors0, vec_data0, v
 	free(vec_data0_length);
 	free(vec_data1_length);
 	mvl_free_hash_map(hm);
+	error("Error computing merge plan %d\n", err);
 	return(R_NilValue);
 	}
 
@@ -5801,10 +6135,10 @@ vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vec_data_length=calloc(xlength(data_list), sizeof(*vec_data_length));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
 if(vec_data==NULL || vec_data_length==NULL || vectors==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 	
@@ -5815,10 +6149,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in first data list");
 		free(vec_data);
 		free(vec_data_length);
 		free(vectors);
+		error("Invalid MVL object in first data list");
 		return(R_NilValue);
 		}
 		
@@ -5980,10 +6314,10 @@ vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vec_data_length=calloc(xlength(data_list), sizeof(*vec_data_length));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
 if(vec_data==NULL || vec_data_length==NULL || vectors==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -5993,10 +6327,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vec_data_length);
 		free(vectors);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 		
@@ -6073,10 +6407,10 @@ vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vec_data_length=calloc(xlength(data_list), sizeof(*vec_data_length));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
 if(vec_data==NULL || vectors==NULL) {
-	error("Not enough memory");
 	free(vec_data);
 	free(vec_data_length);
 	free(vectors);
+	error("Not enough memory");
 	return(R_NilValue);
 	}
 
@@ -6086,10 +6420,10 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vectors[k]=get_mvl_vector(data_idx, data_offset);
 	
 	if(vectors[k]==NULL) {
-		error("Invalid MVL object in data list");
 		free(vec_data);
 		free(vec_data_length);
 		free(vectors);
+		error("Invalid MVL object in data list");
 		return(R_NilValue);
 		}
 		
@@ -6148,8 +6482,8 @@ if((err=mvl_load_extent_index(libraries[index_idx].ctx, MVL_CONTEXT_DATA(librari
 	}
 
 if(xlength(data_list)!=ei.hash_map.vec_count) {
-	error("Number of vectors (columns) does not match - original index used %lld vectors", ei.hash_map.vec_count);
 	mvl_free_extent_index_arrays(&ei);
+	error("Number of vectors (columns) does not match - original index used %lld vectors", ei.hash_map.vec_count);
 	return(R_NilValue);
 	}
 	

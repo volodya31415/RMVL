@@ -377,16 +377,18 @@ if(code==0) {
 	}
 
 if(code>nlevels) {
-	error("Enum code is outside the levels vector");
 	SET_STRING_ELT(out, out_idx, NA_STRING);
+	warning("Enum code %llu is outside the levels vector (nlevels=%llu)", code, nlevels);
 	return;
 	}
 
 level_idx=code-1;
 
 if(mvl_packed_list_validate_entry(levels, data, data_size,
-                                  level_idx)!=0)
-	error("Invalid enum level");
+                                  level_idx)!=0) {
+                                  SET_STRING_ELT(out, out_idx, NA_STRING);
+                                  warning("Invalid enum level entry");
+                                  }
 
 if(mvl_packed_list_is_na(levels, data, level_idx)) {
 	SET_STRING_ELT(out, out_idx, NA_STRING);
@@ -394,8 +396,10 @@ if(mvl_packed_list_is_na(levels, data, level_idx)) {
 	}
 
 len=mvl_packed_list_get_entry_bytelength(levels, level_idx);
-if(len>(LIBMVL_OFFSET64)INT_MAX)
-	error("Enum level is too long for R");
+if(len>(LIBMVL_OFFSET64)INT_MAX) {
+	warning("Enum level is too long for R, truncating");
+	len=INT_MAX-1;
+	}
 
 SET_STRING_ELT(out, out_idx,
 	mkCharLenU(mvl_packed_list_get_entry(levels, data, level_idx),
