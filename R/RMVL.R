@@ -200,6 +200,8 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 			if(type==102)type<-10000
 				else
 			if(type==100 && mvl_inherits(L[[1]], "character"))type<-10003
+				else 
+			if(type>=201 && type<=205)type<-10004
 			}
 		if(is.null(type)) {
 			# TODO: for now this is meant to work with primitive vectors

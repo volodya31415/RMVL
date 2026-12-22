@@ -3424,6 +3424,11 @@ for(k=0;k<xlength(data_list);k++) {
 							buf[i]=0; \
 							continue; \
 							} \
+						if(code>nlevels) { \
+							warning("Code %llu larger than nlevels=%llu", (LIBMVL_OFFSET64)code, nlevels); \
+							buf[i]=0; \
+							continue; \
+							} \
 						code--; \
 						\
 						char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code); \
