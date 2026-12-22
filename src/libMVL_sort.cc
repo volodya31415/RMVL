@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cstring>
 #include <algorithm>
 #include <vector>
 #include <functional>
@@ -462,6 +463,65 @@ if(ties1.size()>0) {
 	}
 
 return 0;
+}
+
+namespace {
+
+struct NamedListEntry {
+	unsigned char *tag;
+	long tag_length;
+	LIBMVL_OFFSET64 offset;
+	long original_index;
+};
+
+bool named_list_entry_less(const NamedListEntry &a,
+                           const NamedListEntry &b)
+{
+	long n=std::min(a.tag_length, b.tag_length);
+
+	if(n>0) {
+		int cmp=std::memcmp(a.tag, b.tag, (std::size_t)n);
+		if(cmp!=0)return(cmp<0);
+		}
+
+	if(a.tag_length!=b.tag_length)
+		return(a.tag_length<b.tag_length);
+
+	/* Preserve the original order of duplicate tags. */
+	return(a.original_index<b.original_index);
+}
+
+} /* anonymous namespace */
+
+
+/*! @brief Sort named list in ascending order of tags
+ *   @param L pointer to previously allocated LIBMVL_NAMED_LIST
+ */
+void mvl_sort_named_list(LIBMVL_NAMED_LIST *L)
+{
+if(L==NULL || L->free<=1)return;
+
+const std::size_t n=(std::size_t)L->free;
+std::vector<NamedListEntry> entries(n);
+
+for(std::size_t i=0;i<n;i++) {
+	entries[i].tag=L->tag[i];
+	entries[i].tag_length=L->tag_length[i];
+	entries[i].offset=L->offset[i];
+	entries[i].original_index=(long)i;
+	}
+
+pdqsort_branchless(entries.begin(), entries.end(),
+                named_list_entry_less);
+
+for(std::size_t i=0;i<n;i++) {
+	L->tag[i]=entries[i].tag;
+	L->tag_length[i]=entries[i].tag_length;
+	L->offset[i]=entries[i].offset;
+	}
+
+if(L->hash_size>0)
+	mvl_recompute_named_list_hash(L);
 }
 
 }

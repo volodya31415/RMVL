@@ -2234,7 +2234,7 @@ switch(type) {
 			return(R_NilValue);			
 			}
 
-		/* TODO: sort levels */
+		mvl_sort_named_list(cache);
 
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
 
@@ -3241,7 +3241,7 @@ switch(type) {
 			return(R_NilValue);			
 			}
 		
-		/* TODO sort levels */
+		mvl_sort_named_list(cache);
 
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
 		
