@@ -2993,12 +2993,19 @@ for(k=0;k<xlength(data_list);k++) {
 	
 	if(TYPEOF(data)==STRSXP) {
 		total_length+=xlength(data);
-		for(i=0;i<xlength(data);i++) {
-			sch=STRING_ELT(data, i);
-			if(sch==NA_STRING)
-				char_total_length+=MVL_NA_STRING_LENGTH;
-				else
-				char_total_length+=strlen(CHAR(sch));
+		switch(type) {
+			case LIBMVL_PACKED_LIST64:
+			case 10000:
+				for(i=0;i<xlength(data);i++) {
+					sch=STRING_ELT(data, i);
+					if(sch==NA_STRING)
+						char_total_length+=MVL_NA_STRING_LENGTH;
+						else
+						char_total_length+=strlen(CHAR(sch));
+					}
+				break;
+			default:
+				break;
 			}
 		UNPROTECT(1);
 		continue;
@@ -3227,8 +3234,12 @@ switch(type) {
 					if(mvl_find_list_entry(cache, len, ch))continue;
 					mvl_add_list_entry(cache, len, ch, 1);
 					}
-				
+				break;
 				}
+			default:
+				UNPROTECT(1);
+				if(cache!=NULL)mvl_free_named_list(cache);
+				error("Cannot fuse non-STRSXP R object of type %d", TYPEOF(data));
 			}
 			
 			
@@ -3390,16 +3401,21 @@ for(k=0;k<xlength(data_list);k++) {
 				int err; \
 				\
 				if(mvl_vector_type(vec)!=type_in) { \
+					if(cache!=NULL)mvl_free_named_list(cache); \
 					error("Internal error: vector types do not match %d vs %d", mvl_vector_type(vec), type_in); \
 					} \
 				levels_offset=mvl_vector_enum_levels(vec); \
-				if(levels_offset==0) \
+				if(levels_offset==0) { \
+					if(cache!=NULL)mvl_free_named_list(cache); \
 					error("Enum has no levels vector"); \
+					} \
 				\
 				if((err=mvl_validate_vector_type(levels_offset, \
 				                                 LIBMVL_PACKED_LIST64, \
-				                                 MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx)))!=0) \
+				                                 MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx)))!=0) { \
+					if(cache!=NULL)mvl_free_named_list(cache); \
 					error("Invalid enum levels vector"); \
+					} \
 				\
 				unsigned char *levels_data=(unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx); \
 				\
@@ -3412,6 +3428,7 @@ for(k=0;k<xlength(data_list);k++) {
 				\
 				if(buf==NULL) { \
 					UNPROTECT(1); \
+					if(cache!=NULL)mvl_free_named_list(cache); \
 					error("Out of memory"); \
 					return(R_NilValue); \
 					} \
@@ -3450,6 +3467,7 @@ for(k=0;k<xlength(data_list);k++) {
 				\
 				if(buf==NULL) { \
 					UNPROTECT(1); \
+					if(cache!=NULL)mvl_free_named_list(cache); \
 					error("Out of memory"); \
 					return(R_NilValue); \
 					} \
@@ -3466,7 +3484,7 @@ for(k=0;k<xlength(data_list);k++) {
 							buf[i]=mvl_find_list_entry(cache, len, ch); \
 							} \
 						} \
-					i=j+(REWRITE_BUF_SIZE>=mvl_vector_length(vec) ? mvl_vector_length(vec)-j : REWRITE_BUF_SIZE); \
+					i=j+(REWRITE_BUF_SIZE>=nentries ? nentries-j : REWRITE_BUF_SIZE); \
 					mvl_rewrite_vector(libraries[idx].ctx, type_out, offset, vec_idx, i, buf); \
 					vec_idx+=i; \
 					} \
@@ -3788,12 +3806,74 @@ for(k=0;k<xlength(data_list);k++) {
 			free(strvec);
 			#undef REWRITE_BUF_SIZE
 			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 		case 10004: {
-			/* TODO */
+			if(TYPEOF(data)!=STRSXP) {
+				UNPROTECT(1);
+				if(cache!=NULL)mvl_free_named_list(cache);
+				error("Cannot fuse non-string R object of type %d into enum string", TYPEOF(data));
+				return(R_NilValue); \
+				}
+			
+			#define REWRITE_BUF_SIZE (1024*1024)
+			#define REWRITE_STRSXP(type_out, data_out) \
+			\
+			data_out *buf=calloc(REWRITE_BUF_SIZE, sizeof(*buf)); \
+			\
+			if(buf==NULL) { \
+				UNPROTECT(1); \
+				if(cache!=NULL)mvl_free_named_list(cache); \
+				error("Out of memory"); \
+				return(R_NilValue); \
+				} \
+			LIBMVL_OFFSET64 nentries=xlength(data); \
+			\
+			for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) { \
+				\
+				for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) { \
+					sch=STRING_ELT(data, i+j); \
+					if(sch==NA_STRING) { \
+						buf[i]=0; \
+						} else { \
+						char *ch=(char *)CHAR(sch); \
+						long long len=xlength(sch); \
+						buf[i]=mvl_find_list_entry(cache, len, ch); \
+						} \
+					} \
+				i=j+(REWRITE_BUF_SIZE>=nentries ? nentries-j : REWRITE_BUF_SIZE); \
+				mvl_rewrite_vector(libraries[idx].ctx, type_out, offset, vec_idx, i, buf); \
+				vec_idx+=i; \
+				} \
+			free(buf);
+
+			switch(enum_type) {
+				case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+					REWRITE_STRSXP(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+					break;
+					}
+				case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+					REWRITE_STRSXP(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+					break;
+					}
+				case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+					REWRITE_STRSXP(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+					break;
+					}
+				default:
+					error("Internal error: unknown enum type %d", enum_type);
+					break;
+				}
+
+			#undef REWRITE_STRSXP
+			#undef REWRITE_BUF_SIZE
+			
 			break;
 			}
 		default:
 			UNPROTECT(1);
+			if(cache!=NULL)mvl_free_named_list(cache);
 			error("write_vector: unknown type %d", type);
 			return(R_NilValue);
 		}

@@ -155,7 +155,7 @@ for(k=0;k<n;k++) {
 		}
 
 	if(code>nlevels) {
-		error("Enum code is outside the levels vector");
+		error("Enum code %llu is outside the %llu levels vector", code, nlevels);
 		SET_STRING_ELT(v, (R_xlen_t)k, NA_STRING);
 		continue;
 		}		
