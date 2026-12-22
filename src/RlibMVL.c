@@ -3441,10 +3441,57 @@ for(k=0;k<xlength(data_list);k++) {
 					vec_idx+=i; \
 					} \
 				free(buf);
+
+				#define REWRITE_LIST64(type_out, data_out) \
+				\
+				unsigned char *list_data=(unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx); \
+				\
+				data_out *buf=calloc(REWRITE_BUF_SIZE, sizeof(*buf)); \
+				\
+				if(buf==NULL) { \
+					UNPROTECT(1); \
+					error("Out of memory"); \
+					return(R_NilValue); \
+					} \
+				LIBMVL_OFFSET64 nentries=mvl_vector_nentries(vec); \
+				\
+				for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) { \
+					\
+					for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) { \
+						char *ch=(char *)mvl_packed_list_get_entry(vec, list_data, i+j); \
+						long long len=mvl_packed_list_get_entry_bytelength(vec, i+j); \
+						if(mvl_string_is_na(ch,len)) { \
+							buf[i]=0; \
+							} else { \
+							buf[i]=mvl_find_list_entry(cache, len, ch); \
+							} \
+						} \
+					i=j+(REWRITE_BUF_SIZE>=mvl_vector_length(vec) ? mvl_vector_length(vec)-j : REWRITE_BUF_SIZE); \
+					mvl_rewrite_vector(libraries[idx].ctx, type_out, offset, vec_idx, i, buf); \
+					vec_idx+=i; \
+					} \
+				free(buf);
+				
 				
 				switch(mvl_vector_type(vec)) {
 					case LIBMVL_PACKED_LIST64:
-						/* TODO */
+						switch(enum_type) {
+							case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+								REWRITE_LIST64(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+								REWRITE_LIST64(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+								break;
+								}
+							case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+								REWRITE_LIST64(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+								break;
+								}
+							default:
+								error("Internal error: unknown enum type %d", enum_type);
+								break;
+							}
 						break;						
 					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 						switch(enum_type) {
@@ -3510,6 +3557,7 @@ for(k=0;k<xlength(data_list);k++) {
 					}
 
 				#undef REWRITE_VEC
+				#undef REWRITE_LIST64
 				#undef REWRITE_BUF_SIZE
 				break;
 				}
