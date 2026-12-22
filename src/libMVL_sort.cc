@@ -156,7 +156,9 @@ if(stop<=start)return;
 
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
-	case LIBMVL_VECTOR_CSTRING: {
+	case LIBMVL_VECTOR_CSTRING: 
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		{
 		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
 		unsigned char *b=mvl_vector_data_uint8(vec);
 		unsigned char *d=(unsigned char*)scratch.data();
@@ -164,7 +166,27 @@ switch(mvl_vector_type(vec)) {
 		sort_indices_asc(stop-start, indices+start, d);
 		break;
 		}
-	case LIBMVL_VECTOR_INT32: {
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		{
+		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
+		unsigned short *b=mvl_vector_data_uint16(vec);
+		unsigned short *d=(unsigned short *)scratch.data();
+		for(LIBMVL_OFFSET64 i=0;i<stop-start;i++)d[i]=b[indices[i+start]];
+		sort_indices_asc(stop-start, indices+start, d);
+		break;
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+		{
+		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
+		unsigned int *b=mvl_vector_data_uint32(vec);
+		unsigned int *d=(unsigned int *)scratch.data();
+		for(LIBMVL_OFFSET64 i=0;i<stop-start;i++)d[i]=b[indices[i+start]];
+		sort_indices_asc(stop-start, indices+start, d);
+		break;
+		}
+		
+	case LIBMVL_VECTOR_INT32: 
+		{
 		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
 		int *b=mvl_vector_data_int32(vec);
 		int *d=(int *)scratch.data();
@@ -218,7 +240,9 @@ void mvl_indexed_sort_single_vector_desc(LIBMVL_OFFSET64 start, LIBMVL_OFFSET64 
 if(stop<=start)return;
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
-	case LIBMVL_VECTOR_CSTRING: {
+	case LIBMVL_VECTOR_CSTRING: 
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		{
 		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
 		unsigned char *b=mvl_vector_data_uint8(vec);
 		unsigned char *d=(unsigned char*)scratch.data();
@@ -226,7 +250,26 @@ switch(mvl_vector_type(vec)) {
 		sort_indices_desc(stop-start, indices+start, d);
 		break;
 		}
-	case LIBMVL_VECTOR_INT32: {
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		{
+		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
+		unsigned short *b=mvl_vector_data_uint16(vec);
+		unsigned short *d=(unsigned short *)scratch.data();
+		for(LIBMVL_OFFSET64 i=0;i<stop-start;i++)d[i]=b[indices[i+start]];
+		sort_indices_desc(stop-start, indices+start, d);
+		break;
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+		{
+		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
+		unsigned int *b=mvl_vector_data_uint32(vec);
+		unsigned int *d=(unsigned int *)scratch.data();
+		for(LIBMVL_OFFSET64 i=0;i<stop-start;i++)d[i]=b[indices[i+start]];
+		sort_indices_desc(stop-start, indices+start, d);
+		break;
+		}
+	case LIBMVL_VECTOR_INT32: 
+		{
 		if(scratch.reserve((stop-start)*mvl_element_size(mvl_vector_type(vec)))<0)break;
 		int *b=mvl_vector_data_int32(vec);
 		int *d=(int *)scratch.data();
@@ -300,12 +343,27 @@ if(stop<=start)return;
 
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_VECTOR_UINT8:
-	case LIBMVL_VECTOR_CSTRING: {
+	case LIBMVL_VECTOR_CSTRING: 
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		{
 		unsigned char *d=(unsigned char*)scratch.data();
 		mvl_find_ties(start, stop, d, ties);
 		break;
 		}
-	case LIBMVL_VECTOR_INT32: {
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		{
+		unsigned short *d=(unsigned short *)scratch.data();
+		mvl_find_ties(start, stop, d, ties);
+		break;
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+		{
+		unsigned int *d=(unsigned int *)scratch.data();
+		mvl_find_ties(start, stop, d, ties);
+		break;
+		}
+	case LIBMVL_VECTOR_INT32: 
+		{
 		int *d=(int *)scratch.data();
 		mvl_find_ties(start, stop, d, ties);
 		break;
