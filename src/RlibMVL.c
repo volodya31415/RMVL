@@ -1902,7 +1902,7 @@ switch(type) {
 				break;
 				}
 			default:
-				error("Internal error %s %d", __FUNCTION__, __LINE__);
+				error("Internal error write_vector(), line %d", __LINE__);
 				return(R_NilValue);
 				break;
 			}
