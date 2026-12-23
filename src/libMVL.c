@@ -2107,6 +2107,92 @@ for(i=0;i<N;i++) {
 			if(memcmp(ad, bd, nn))return 0;
 			break;
 			}
+
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+			unsigned char ad, bd;
+			if(mvl_vector_type(bvec)!=mvl_vector_type(avec))return 0;
+			ad=mvl_vector_data_uint8(avec)[ai];
+			bd=mvl_vector_data_uint8(bvec)[bi];
+			if(ad==0) {
+				if(bd==0)break;
+				return 0;
+				}
+			LIBMVL_OFFSET64 alevels_offset=mvl_vector_enum_levels(avec);
+			LIBMVL_OFFSET64 blevels_offset=mvl_vector_enum_levels(bvec);
+			LIBMVL_VECTOR * alevels=(LIBMVL_VECTOR *)((unsigned char *)a->info->data[i]+alevels_offset);
+			LIBMVL_VECTOR * blevels=(LIBMVL_VECTOR *)((unsigned char *)b->info->data[i]+blevels_offset);
+			
+			LIBMVL_OFFSET64 anlevels=mvl_vector_nentries(alevels);
+			LIBMVL_OFFSET64 bnlevels=mvl_vector_nentries(blevels);
+
+			if(ad>anlevels)return 0;
+			if(bd>bnlevels)return 0;
+			ad--;
+			bd--;
+			
+			LIBMVL_OFFSET64 nn;
+			nn=mvl_packed_list_get_entry_bytelength(alevels, ad);
+			if(nn!=mvl_packed_list_get_entry_bytelength(blevels, bd))return 0;
+			if(memcmp(mvl_packed_list_get_entry(alevels, a->info->data[i], ad), mvl_packed_list_get_entry(blevels, b->info->data[i], bd), nn))return 0;
+			break;
+			}
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+			unsigned short ad, bd;
+			if(mvl_vector_type(bvec)!=mvl_vector_type(avec))return 0;
+			ad=mvl_vector_data_uint16(avec)[ai];
+			bd=mvl_vector_data_uint16(bvec)[bi];
+			if(ad==0) {
+				if(bd==0)break;
+				return 0;
+				}
+			LIBMVL_OFFSET64 alevels_offset=mvl_vector_enum_levels(avec);
+			LIBMVL_OFFSET64 blevels_offset=mvl_vector_enum_levels(bvec);
+			LIBMVL_VECTOR * alevels=(LIBMVL_VECTOR *)((unsigned char *)a->info->data[i]+alevels_offset);
+			LIBMVL_VECTOR * blevels=(LIBMVL_VECTOR *)((unsigned char *)b->info->data[i]+blevels_offset);
+			
+			LIBMVL_OFFSET64 anlevels=mvl_vector_nentries(alevels);
+			LIBMVL_OFFSET64 bnlevels=mvl_vector_nentries(blevels);
+
+			if(ad>anlevels)return 0;
+			if(bd>bnlevels)return 0;
+			ad--;
+			bd--;
+			
+			LIBMVL_OFFSET64 nn;
+			nn=mvl_packed_list_get_entry_bytelength(alevels, ad);
+			if(nn!=mvl_packed_list_get_entry_bytelength(blevels, bd))return 0;
+			if(memcmp(mvl_packed_list_get_entry(alevels, a->info->data[i], ad), mvl_packed_list_get_entry(blevels, b->info->data[i], bd), nn))return 0;
+			break;
+			}
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			unsigned int ad, bd;
+			if(mvl_vector_type(bvec)!=mvl_vector_type(avec))return 0;
+			ad=mvl_vector_data_uint32(avec)[ai];
+			bd=mvl_vector_data_uint32(bvec)[bi];
+			if(ad==0) {
+				if(bd==0)break;
+				return 0;
+				}
+			LIBMVL_OFFSET64 alevels_offset=mvl_vector_enum_levels(avec);
+			LIBMVL_OFFSET64 blevels_offset=mvl_vector_enum_levels(bvec);
+			LIBMVL_VECTOR * alevels=(LIBMVL_VECTOR *)((unsigned char *)a->info->data[i]+alevels_offset);
+			LIBMVL_VECTOR * blevels=(LIBMVL_VECTOR *)((unsigned char *)b->info->data[i]+blevels_offset);
+			
+			LIBMVL_OFFSET64 anlevels=mvl_vector_nentries(alevels);
+			LIBMVL_OFFSET64 bnlevels=mvl_vector_nentries(blevels);
+
+			if(ad>anlevels)return 0;
+			if(bd>bnlevels)return 0;
+			ad--;
+			bd--;
+			
+			LIBMVL_OFFSET64 nn;
+			nn=mvl_packed_list_get_entry_bytelength(alevels, ad);
+			if(nn!=mvl_packed_list_get_entry_bytelength(blevels, bd))return 0;
+			if(memcmp(mvl_packed_list_get_entry(alevels, a->info->data[i], ad), mvl_packed_list_get_entry(blevels, b->info->data[i], bd), nn))return 0;
+			break;
+			}
+			
 		default:
 			return(0);
 		}

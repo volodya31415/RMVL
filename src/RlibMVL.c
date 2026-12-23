@@ -1902,7 +1902,7 @@ switch(type) {
 				break;
 				}
 			default:
-				error("Internal error", __FUNCTION__, __LINE__);
+				error("Internal error %s %d", __FUNCTION__, __LINE__);
 				return(R_NilValue);
 				break;
 			}
@@ -2498,7 +2498,7 @@ SEXP data, sch;
 double *pd;
 int *pi;
 unsigned char *pc;
-long total_length, char_total_length;
+LIBMVL_OFFSET64 total_length, char_total_length;
 LIBMVL_NAMED_LIST *cache=NULL;
 
 LIBMVL_VECTOR *vec;
@@ -3933,10 +3933,11 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 		vector_length=mvl_vector_nentries(vectors[k]);
 		} else {
 		if(vector_length!=mvl_vector_nentries(vectors[k])) {
+			LIBMVL_OFFSET64 vklen=mvl_vector_length(vectors[k]);
 			free(vec_data);
 			free(vec_data_size);
 			free(vectors);
-			error("Mismatched length %llu (expected %llu) for vector %llu", mvl_vector_length(vectors[k]), vector_length, k);
+			error("Mismatched length %llu (expected %llu) for vector %llu", vklen, vector_length, k);
 			return(R_NilValue);
 			}
 		}
@@ -4042,11 +4043,12 @@ switch(TYPEOF(indices)) {
 	
 for(LIBMVL_OFFSET64 m=0;m<N;m++) {
 	if(v_idx[m]>=vector_length) {
+		LIBMVL_OFFSET64 vidxm=v_idx[m]+1;
 		free(v_idx);
 		free(vec_data);
 		free(vec_data_size);
 		free(vectors);
-		error("Index %llu larger than vector length (%llu vs %llu)", m+1, v_idx[m]+1, vector_length);
+		error("Index %llu larger than vector length (%llu vs %llu)", m+1, vidxm, vector_length);
 		return(R_NilValue);				
 		}
 	}

@@ -35,7 +35,7 @@ print(M["x", ref=TRUE])
 
 print(M["y", ref=TRUE])
 
-print(mvl_object_stats(M["x", ref=TRUE]))
+#print(mvl_object_stats(M["x", ref=TRUE]))
 
 print(M["x"])
 
@@ -76,6 +76,7 @@ mvl_fused_write_objects(M2, list(M["t", ref=TRUE],  M["u", ref=TRUE],  M["v", re
 
 mvl_fused_write_objects(M2, list(M["u", ref=TRUE],  M["v", ref=TRUE], M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w, M["t", ref=TRUE]), name="uvxyzwt1")
 
+mvl_write_extent_index(M2, list(M["y", ref=TRUE]), "index_y1")
 
 mvl_close(M2)
 
@@ -90,6 +91,13 @@ print(M2$zyx1)
 print(M2$zyx1[2:20])
 print(M2$wxyz1[2:20])
 print(M2$xyzw1[2:20])
+
+LL<-unlist(mvl_index_lapply(M2$index_y1, list(y), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+if(any(LL>0))print(LL)
+
+LL<-unlist(mvl_index_lapply(M2$index_y1, list(M["y", ref=TRUE]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+if(any(LL>0))print(LL)
+
 
 compare_vectors<-function(a0, b0, test_name="") {
 	a<-mvl2R(a0)
