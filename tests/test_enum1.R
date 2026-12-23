@@ -1,0 +1,105 @@
+require("RMVL")
+
+M<-mvl_open("test1.mvl", create=TRUE, append=TRUE)
+
+x<-as.character(1:10)
+
+attr(x, "MVL_TYPE")<-10004
+
+mvl_write_object(M, x, name="x")
+
+y<-as.character(11:1024)
+
+attr(y, "MVL_TYPE")<-10004
+
+mvl_write_object(M, y, name="y")
+
+z<-as.character(1025:1500)
+
+mvl_write_object(M, z, name="z") 
+
+mvl_close(M)
+
+M<-mvl_open("test1.mvl")
+
+print(M["x", ref=TRUE])
+
+print(M["y", ref=TRUE])
+
+print(mvl_object_stats(M["x", ref=TRUE]))
+
+print(M["x"])
+
+print(M["x", ref=TRUE][2:4])
+
+
+print(mvl_hash_vectors(list(M["x", ref=TRUE])))
+
+print(mvl_order_vectors(list(M["x", ref=TRUE]), decreasing=TRUE))
+
+M2<-mvl_open("test2.mvl", append=TRUE, create=TRUE)
+
+mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE]), name="xy1")
+
+mvl_fused_write_objects(M2, list(M["y", ref=TRUE], M["x", ref=TRUE]), name="yx1")
+
+mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE]), name="xyz1")
+
+mvl_fused_write_objects(M2, list(M["z", ref=TRUE], M["y", ref=TRUE], M["x", ref=TRUE]), name="zyx1")
+
+w<-as.character(1600:1660)
+attr(w, "MVL_TYPE")<-10004
+
+mvl_fused_write_objects(M2, list(w, M["x", ref=TRUE], M["y", ref=TRUE]), name="wxy1")
+
+mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE], w), name="xyw1")
+
+
+mvl_fused_write_objects(M2, list(w, M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE]), name="wxyz1")
+
+mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w), name="xyzw1")
+
+mvl_close(M2)
+
+M2<-mvl_open("test2.mvl")
+
+print(M2["xy1", ref=TRUE])
+
+print(M2$xy1[2:20])
+print(M2$yx1[2:20])
+print(M2$xyz1[2:20])
+print(M2$zyx1)
+print(M2$zyx1[2:20])
+print(M2$wxyz1[2:20])
+print(M2$xyzw1[2:20])
+
+compare_vectors<-function(a0, b0, test_name="") {
+	a<-mvl2R(a0)
+	b<-mvl2R(b0)
+	if(length(a)!=length(b) || any(a!=b | is.na(a)!=is.na(b))) {
+		cat("Error in", test_name, ":\n")
+		cat("Lengths:", length(a), "vs", length(b), "\n")
+		idx<-which(a!=b | is.na(a)!=is.na(b))
+		cat("Found", length(idx), "different values\n")
+		if(length(idx)>10)idx<-idx[1:10]
+		print(idx)
+		print(a[idx])
+                print(b[idx])
+		print(mvl_object_stats(b0))
+		}
+	}
+
+compare_vectors(c(x,y), M2["xy1"], "xy1")
+compare_vectors(c(y,x), M2["yx1"], "xy1")
+compare_vectors(c(x,y,z), M2["xyz1"], "xyz1")
+compare_vectors(c(z,y,x), M2["zyx1"], "zyx1")
+compare_vectors(c(w,x,y), M2["wxy1"], "wxy1")
+compare_vectors(c(x,y,w), M2["xyw1"], "xyw1")
+compare_vectors(c(w,x,y,z), M2["wxyz1"], "wxyz1")
+compare_vectors(c(x,y,z,w), M2["xyzw1"], "xyzw1")
+
+
+
+
+mvl_close(M2)
+
