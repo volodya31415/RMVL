@@ -1110,10 +1110,15 @@ for(i=0;i<xlength(offsets);i++) {
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_UINT8:
 		case LIBMVL_VECTOR_CSTRING:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 				field_size=1;
+				break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+				field_size=2;
 				break;
 		case LIBMVL_VECTOR_FLOAT:
 		case LIBMVL_VECTOR_INT32:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 				field_size=4;
 				break;
 		case LIBMVL_VECTOR_DOUBLE:
@@ -1128,6 +1133,9 @@ for(i=0;i<xlength(offsets);i++) {
 		case LIBMVL_VECTOR_UINT8:
 		case LIBMVL_VECTOR_INT64:
 		case LIBMVL_VECTOR_FLOAT:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 			v=PROTECT(allocVector(RAWSXP, mvl_vector_length(vec)*field_size));
 			pc=RAW(v);
 			for(j=0;j<mvl_vector_length(vec)*field_size;j++)
@@ -1264,6 +1272,7 @@ for(i=0;i<xlength(offsets);i++) {
 
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 			v=PROTECT(allocVector(RAWSXP, N));
 			pc=RAW(v);
 			for(j=0;j<N;j++)
@@ -1403,433 +1412,6 @@ static inline LIBMVL_OFFSET64 indexR2c(LIBMVL_OFFSET64 idx, LIBMVL_OFFSET64 idx_
 {
 return(idx<1 ? idx_default : idx-1);
 }
-
-#if 0
-SEXP read_vectors(SEXP idx0, SEXP offsets)
-{
-int idx;
-SEXP ans, v, class;
-long i, j;
-double doffset;
-LIBMVL_OFFSET64 *offset0=(LIBMVL_OFFSET64 *)&doffset;
-LIBMVL_OFFSET64 offset;
-double *doffset2=(double *)&offset;
-LIBMVL_VECTOR *vec;
-
-double *pd;
-int *pi;
-unsigned char *pc;
-
-if(length(idx0)!=1) {
-	error("read_vectors first argument must be a single integer");
-	return(R_NilValue);
-	}
-idx=INTEGER(idx0)[0];
-if(idx<0 || idx>=libraries_free) {
-	error("invalid MVL handle");
-	return(R_NilValue);
-	}
-if(libraries[idx].ctx==NULL) {
-	error("invalid MVL handle");
-	return(R_NilValue);
-	}
-ans=PROTECT(allocVector(VECSXP, xlength(offsets)));
-for(i=0;i<xlength(offsets);i++) {
-	doffset=REAL(offsets)[i];
-	offset=*offset0;
-	if(offset==0 || offset>MVL_CONTEXT_DATA_SIZE(libraries[idx].ctx)-sizeof(LIBMVL_VECTOR_HEADER)) {
-		SET_VECTOR_ELT(ans, i, R_NilValue);
-		continue;
-		}
-	vec=(LIBMVL_VECTOR *)(&MVL_CONTEXT_DATA(libraries[idx].ctx)[offset]);
-	switch(mvl_vector_type(vec)) {
-		case LIBMVL_VECTOR_UINT8:
-			v=PROTECT(allocVector(RAWSXP, mvl_vector_length(vec)));
-			pc=RAW(v);
-			for(j=0;j<mvl_vector_length(vec);j++)
-				pc[j]=mvl_vector_data_uint8(vec)[j];
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			//SET_VECTOR_ELT(ans, i, mkCharLenU(mvl_vector_data_uint8(v), mvl_vector_length(vec)));
-			break;
-		case LIBMVL_VECTOR_CSTRING:
-			v=PROTECT(allocVector(STRSXP, 1));
-			/* TODO: check that vector length is within R limits */
-			SET_STRING_ELT(v, 0, mkCharLenU(mvl_vector_data_uint8(vec), mvl_vector_length(vec)));
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			//SET_VECTOR_ELT(ans, i, mkCharLenU(mvl_vector_data_uint8(v), mvl_vector_length(vec)));
-			break;
-		case LIBMVL_VECTOR_INT32:
-			v=PROTECT(allocVector(INTSXP, mvl_vector_length(vec)));
-			pi=INTEGER(v);
-			for(j=0;j<mvl_vector_length(vec);j++)
-				pi[j]=mvl_vector_data_int32(vec)[j];
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_INT64:
-			warning("Converted 64-bit integers to doubles");
-			v=PROTECT(allocVector(REALSXP, mvl_vector_length(vec)));
-			pd=REAL(v);
-			for(j=0;j<mvl_vector_length(vec);j++)
-				pd[j]=mvl_vector_data_int64(vec)[j];
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_FLOAT:
-			//warning("Converted 32-bit floats to doubles");
-			v=PROTECT(allocVector(REALSXP, mvl_vector_length(vec)));
-			pd=REAL(v);
-			for(j=0;j<mvl_vector_length(vec);j++)
-				pd[j]=mvl_vector_data_float(vec)[j];
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_DOUBLE:
-			v=PROTECT(allocVector(REALSXP, mvl_vector_length(vec)));
-			pd=REAL(v);
-			for(j=0;j<mvl_vector_length(vec);j++)
-				pd[j]=mvl_vector_data_double(vec)[j];
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_OFFSET64:
-			v=PROTECT(allocVector(REALSXP, mvl_vector_length(vec)));
-			pd=REAL(v);
-			for(j=0;j<mvl_vector_length(vec);j++) {
-				offset=mvl_vector_data_offset(vec)[j];
-				pd[j]=*doffset2;
-				}
-			class=PROTECT(allocVector(STRSXP, 1));
-			SET_STRING_ELT(class, 0, mkChar("MVL_OFFSET"));
-			classgets(v, class);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(2);
-			break;
-		case LIBMVL_PACKED_LIST64:
-			v=PROTECT(allocVector(STRSXP, mvl_vector_length(vec)-1));
-			/* TODO: check that vector length is within R limits */
-			for(j=0;j<mvl_vector_length(vec)-1;j++) {
-				if(mvl_packed_list_is_na(vec, MVL_CONTEXT_DATA(libraries[idx].ctx), j))
-					SET_STRING_ELT(v, j, NA_STRING);
-					else
-					SET_STRING_ELT(v, j, mkCharLenU(mvl_packed_list_get_entry(vec, MVL_CONTEXT_DATA(libraries[idx].ctx), j), mvl_packed_list_get_entry_bytelength(vec, j)));
-				}
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		default:
-			warning("Unknown vector type");
-			SET_VECTOR_ELT(ans, i, R_NilValue);
-			break;
-		}
-	}
-
-UNPROTECT(1);
-return(ans);
-}
-
-
-/* This function accepts vectors in variety of formats */
-SEXP read_vectors_idx3(SEXP idx0, SEXP offsets, SEXP indicies)
-{
-int idx;
-SEXP ans, v, class;
-long i;
-double doffset;
-LIBMVL_OFFSET64 *offset0=(LIBMVL_OFFSET64 *)&doffset;
-LIBMVL_OFFSET64 offset;
-LIBMVL_VECTOR *vec, *vec_idx=NULL;
-LIBMVL_OFFSET64 N, N0;
-
-double * restrict pd;
-int * restrict pi;
-unsigned char * restrict pc;
-LIBMVL_OFFSET64 * restrict poffs;
-double * restrict pd2;
-
-if(length(idx0)!=1) {
-	error("read_vectors_idx3 first argument must be a single integer");
-	return(R_NilValue);
-	}
-idx=INTEGER(idx0)[0];
-if(idx<0 || idx>=libraries_free) {
-	error("invalid MVL handle");
-	return(R_NilValue);
-	}
-if(libraries[idx].ctx==NULL) {
-	error("invalid MVL handle");
-	return(R_NilValue);
-	}
-	
-if(TYPEOF(indicies)==VECSXP) {
-	int data_idx;
-	LIBMVL_OFFSET64 data_offset;
-	decode_mvl_object(indicies, &data_idx, &data_offset);
-	vec_idx=get_mvl_vector(data_idx, data_offset);
-		
-	if(vec_idx==NULL) {
-		error("Invalid MVL object or R vector passed as indices");
-		return(R_NilValue);
-		}
-	}
-	
-
-ans=PROTECT(allocVector(VECSXP, xlength(offsets)));
-for(i=0;i<xlength(offsets);i++) {
-	doffset=REAL(offsets)[i];
-	offset=*offset0;
-	if(offset==0 || offset>MVL_CONTEXT_DATA_SIZE(libraries[idx].ctx)-sizeof(LIBMVL_VECTOR_HEADER)) {
-		SET_VECTOR_ELT(ans, i, R_NilValue);
-		continue;
-		}
-	vec=(LIBMVL_VECTOR *)(&MVL_CONTEXT_DATA(libraries[idx].ctx)[offset]);
-	N0=mvl_vector_length(vec);
-	
-		
-	switch(TYPEOF(indicies)) { 
-		case VECSXP: {
-			
-			switch(mvl_vector_type(vec_idx)) {
-				case LIBMVL_VECTOR_OFFSET64:
-				case LIBMVL_VECTOR_INT32:
-				case LIBMVL_VECTOR_INT64:
-				case LIBMVL_VECTOR_DOUBLE:
-				case LIBMVL_VECTOR_FLOAT:
-					N=mvl_vector_length(vec_idx);
-					break;
-				default:
-					UNPROTECT(1);
-					error("Cannot interpret MVL object as indices");
-					return(R_NilValue);
-					break;
-				}
-			
-			break;
-			}
-		case REALSXP:
-		case INTSXP: {
-			N=xlength(indicies);
-			break; 
-			} 
-		case LGLSXP: {
-			N=0;
-			int *pi=LOGICAL(indicies);
-			for(LIBMVL_OFFSET64 j=0;j<xlength(indicies);j++)
-				if(pi[j] && (pi[j]!=NA_LOGICAL))N++;
-			break; 
-			}
-		case NILSXP: { 
-			N=N0;
-			break; 
-			} 
-		default:
-			N=0;
-			UNPROTECT(1);
-			error("Cannot handle R index type %d", TYPEOF(indicies));
-			return(R_NilValue);
-			break; 
-		}
-		
-#define INDEX_LOOP(line, line_default) \
-	{ \
-	switch(TYPEOF(indicies)) { \
-		case VECSXP: { \
-			switch(mvl_vector_type(vec_idx)) { \
-				case LIBMVL_VECTOR_OFFSET64: \
-					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						LIBMVL_OFFSET64 j0=indexR2c(mvl_vector_data_int64(vec_idx)[j], N0); \
-						if(j0<N0) { \
-							line ;\
-							} else { \
-							line_default ;\
-							} \
-						} \
-					break; \
-				case LIBMVL_VECTOR_INT32: \
-					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						LIBMVL_OFFSET64 j0=indexR2c(mvl_vector_data_int32(vec_idx)[j], N0); \
-						if(j0<N0) { \
-							line ;\
-							} else { \
-							line_default ;\
-							} \
-						} \
-					break; \
-				case LIBMVL_VECTOR_INT64: \
-					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						LIBMVL_OFFSET64 j0=indexR2c(mvl_vector_data_int64(vec_idx)[j], N0); \
-						if(j0<N0) { \
-							line ;\
-							} else { \
-							line_default ;\
-							} \
-						} \
-					break; \
-				case LIBMVL_VECTOR_DOUBLE: \
-					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						double vpidx=mvl_vector_data_double(vec_idx)[j]; \
-						LIBMVL_OFFSET64 j0=isfinite(vpidx) ? indexR2c(vpidx, N0) : N0; \
-						if(j0<N0) { \
-							line ;\
-							} else { \
-							line_default ;\
-							} \
-						} \
-					break; \
-				case LIBMVL_VECTOR_FLOAT: \
-					for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-						float vpidx=mvl_vector_data_float(vec_idx)[j]; \
-						LIBMVL_OFFSET64 j0=isfinite(vpidx) ? indexR2c(vpidx, N0) : N0; \
-						if(j0<N0) { \
-							line ;\
-							} else { \
-							line_default ;\
-							} \
-						} \
-					break; \
-				default: \
-					break; \
-				} \
-			break; \
-			} \
-		case REALSXP: {\
-			double * restrict pidx=REAL(indicies); \
-			for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-				double vpidx=pidx[j]; \
-				LIBMVL_OFFSET64 j0=isfinite(vpidx) ? indexR2c(vpidx, N0) : N0; \
-				if(j0<N0) { \
-					line ;\
-					} else { \
-					line_default ;\
-					} \
-				} \
-			break; \
-			} \
-		case INTSXP: { \
-			int * restrict pidx=INTEGER(indicies); \
-			for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-				LIBMVL_OFFSET64 j0=indexR2c(pidx[j], N0); \
-				if(j0<N0) { \
-					line ;\
-					} else { \
-					line_default ;\
-					} \
-				} \
-			break; \
-			} \
-		case LGLSXP: { \
-			int * restrict pidx=LOGICAL(indicies); \
-			for(LIBMVL_OFFSET64 j0=0,j=0;j0<xlength(indicies);j0++) \
-				if(pidx[j0] && (pidx[j0]!=NA_LOGICAL)) { \
-					line; \
-					j++; \
-					} else { \
-					line_default ;\
-					} \
-			break; \
-			} \
-		case NILSXP: { \
-			for(LIBMVL_OFFSET64 j=0;j<N;j++) { \
-				LIBMVL_OFFSET64 j0=j; \
-					{ \
-					line ;\
-					} \
-				} \
-			break; \
-			} \
-		default:\
-			break; \
-		} \
-	}
-
-	
-	switch(mvl_vector_type(vec)) {
-		case LIBMVL_VECTOR_UINT8:
-			v=PROTECT(allocVector(RAWSXP, N));
-			pc=RAW(v);
-			INDEX_LOOP(pc[j]=mvl_vector_data_uint8(vec)[j0], pc[j]=0);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			//SET_VECTOR_ELT(ans, i, mkCharLenU(mvl_vector_data_uint8(v), mvl_vector_length(vec)));
-			break;
-		case LIBMVL_VECTOR_CSTRING:
-			error("String subset not supported");
-			return(R_NilValue);
-			v=PROTECT(allocVector(STRSXP, 1));
-			/* TODO: check that vector length is within R limits */
-			SET_STRING_ELT(v, 0, mkCharLenU(mvl_vector_data_uint8(vec), mvl_vector_length(vec)));
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			//SET_VECTOR_ELT(ans, i, mkCharLenU(mvl_vector_data_uint8(v), mvl_vector_length(vec)));
-			break;
-		case LIBMVL_VECTOR_INT32:
-			v=PROTECT(allocVector(INTSXP, N));
-			pi=INTEGER(v);
-			INDEX_LOOP(pi[j]=mvl_vector_data_int32(vec)[j0], pi[j]=NA_INTEGER);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_INT64:
-			warning("Converted 64-bit integers to doubles");
-			v=PROTECT(allocVector(REALSXP, N));
-			pd=REAL(v);
-			INDEX_LOOP(pd[j]=mvl_vector_data_int64(vec)[j0], pd[j]=NA_REAL);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_FLOAT:
-			//warning("Converted 32-bit floats to doubles");
-			v=PROTECT(allocVector(REALSXP, N));
-			pd=REAL(v);
-			INDEX_LOOP(pd[j]=mvl_vector_data_float(vec)[j0], pd[j]=NA_REAL);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_DOUBLE:
-			v=PROTECT(allocVector(REALSXP, N));
-			pd=REAL(v);
-			pd2=mvl_vector_data_double(vec);
-			INDEX_LOOP(pd[j]=pd2[j0], pd[j]=NA_REAL);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		case LIBMVL_VECTOR_OFFSET64:
-			v=PROTECT(allocVector(REALSXP, N));
-			poffs=(LIBMVL_OFFSET64 *)REAL(v);
-			INDEX_LOOP(poffs[j]=mvl_vector_data_offset(vec)[j0], poffs[j]=0);
-			class=PROTECT(allocVector(STRSXP, 1));
-			SET_STRING_ELT(class, 0, mkChar("MVL_OFFSET"));
-			classgets(v, class);
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(2);
-			break;
-		case LIBMVL_PACKED_LIST64:
-			v=PROTECT(allocVector(STRSXP, N));
-			/* TODO: check that vector length is within R limits */
-			INDEX_LOOP( {
-				void *data=MVL_CONTEXT_DATA(libraries[idx].ctx);
-				if(mvl_packed_list_is_na(vec, data, j0))
-					SET_STRING_ELT(v, j, NA_STRING);
-					else
-					SET_STRING_ELT(v, j, mkCharLenU(mvl_packed_list_get_entry(vec, data, j0), mvl_packed_list_get_entry_bytelength(vec, j0)));
-				}, SET_STRING_ELT(v, j, NA_STRING));
-			SET_VECTOR_ELT(ans, i, v);
-			UNPROTECT(1);
-			break;
-		default:
-			warning("Unknown vector type");
-			SET_VECTOR_ELT(ans, i, R_NilValue);
-			break;
-		}
-	}
-#undef INDEX_LOOP
-	
-UNPROTECT(1);
-return(ans);
-}
-#endif
 
 #define RV_SUFFIX _int64
 #define RV_INTEGER64
@@ -4521,7 +4103,7 @@ LIBMVL_OFFSET64 N;
 SEXP ans;
 	
 if(TYPEOF(data_list)!=VECSXP) {
-	error("order_vectors first argument must be a list of data to sort");
+	error("hash_vectors first argument must be a list of data to sort");
 	return(R_NilValue);
 	}
 

@@ -121,6 +121,8 @@ compare_vectors(c(v,u,x,y,z,w), M2["vuxyzw1"], "vuxyzw1")
 compare_vectors(c(t,u,v,x,y,z,w), M2["tuvxyzw1"], "tuvxyzw1")
 compare_vectors(c(u,v,x,y,z,w,t), M2["uvxyzwt1"], "uvxyzwt1")
 
+#compare_vectors(mvl_hash_vectors(list(x)), mvl_hash_vectors(list(M["x", ref=TRUE])), "hash_x")
+
 
 mvl_close(M2)
 
