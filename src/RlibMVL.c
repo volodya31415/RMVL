@@ -2958,6 +2958,8 @@ if(length(type0)!=1) {
 	}
 type=INTEGER(type0)[0];
 
+offset=LIBMVL_NULL_OFFSET;
+
 switch(type) {
 	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
@@ -3359,6 +3361,11 @@ switch(type) {
 		vec_idx=0;
 		char_idx=0;
 		break;
+	}
+
+if(offset==LIBMVL_NULL_OFFSET) {
+	error("Cannot start vector");
+	return(R_NilValue);
 	}
 
 for(k=0;k<xlength(data_list);k++) {
