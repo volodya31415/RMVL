@@ -303,6 +303,8 @@ switch(ctx->error) {
 		return("String vector representation as packed list has corrupt data");
 	case LIBMVL_ERR_INVALID_START_STOP:
 		return("A function has been passed invalid start and/or stop parameters");
+	case LIBMVL_ERR_INDEX_OUT_OF_RANGE:
+		return("A function has been passed invalid index that points outside of subscribed vector");
 	default:
 		return("unknown error");
 
@@ -573,6 +575,15 @@ LIBMVL_OFFSET64 char_length, vec_length, i, m, k, i_start, char_start, char_buf_
 LIBMVL_OFFSET64 offset, char_offset;
 unsigned char *char_buffer;
 void *vec_buffer;
+
+LIBMVL_OFFSET64 nentries=mvl_vector_nentries(vec);
+
+for(i=0;i<index_count;i++) {
+	if(indices[i]>=nentries) {
+		mvl_set_error(ctx, LIBMVL_ERR_INDEX_OUT_OF_RANGE);
+		return(0);
+		}
+	}
 
 switch(mvl_vector_type(vec)) {
 	case LIBMVL_PACKED_LIST64:
@@ -1873,7 +1884,7 @@ return(mvl_find_list_entry(ctx->directory, -1, tag));
 void mvl_load_image(LIBMVL_CONTEXT *ctx, const void *data, LIBMVL_OFFSET64 length)
 {
 LIBMVL_PREAMBLE *pr=(LIBMVL_PREAMBLE *)data;
-LIBMVL_POSTAMBLE *pa=(LIBMVL_POSTAMBLE *)&(((unsigned char *)data)[length-sizeof(LIBMVL_POSTAMBLE)]);
+LIBMVL_POSTAMBLE *pa;
 LIBMVL_VECTOR *dir, *a;
 LIBMVL_OFFSET64 k;
 int i;
@@ -1893,6 +1904,8 @@ if(pr->endianness!=LIBMVL_ENDIANNESS_FLAG) {
 	mvl_set_error(ctx, LIBMVL_ERR_WRONG_ENDIANNESS);
 	return;
 	}
+
+pa=(LIBMVL_POSTAMBLE *)&(((unsigned char *)data)[length-sizeof(LIBMVL_POSTAMBLE)]);
 
 //fprintf(stderr, "Reading MVL directory at offset 0x%08llx\n", pa->directory);
 
@@ -1954,7 +1967,7 @@ switch(pa->type) {
 	}
 
 ctx->full_checksums_offset=mvl_find_directory_entry(ctx, LIBMVL_FULL_CHECKSUMS_DIRECTORY_KEY);
-if((ctx->full_checksums_offset!=LIBMVL_NULL_OFFSET) && (err=mvl_validate_vector(ctx->full_checksums_offset, data, length))) {
+if((ctx->full_checksums_offset!=LIBMVL_NULL_OFFSET) && (err=mvl_validate_vector_type(ctx->full_checksums_offset, LIBMVL_VECTOR_CHECKSUM, data, length))) {
 	mvl_set_error(ctx, err);
 	ctx->full_checksums_offset=LIBMVL_NULL_OFFSET;
 	}
@@ -2045,12 +2058,18 @@ for(i=0;i<N;i++) {
 				case LIBMVL_VECTOR_FLOAT: {
 					float bd;
 					bd=mvl_vector_data_float(bvec)[bi];
+					if(isnan(ad)) {
+						if(!isnan(bd))return 0;
+						} else
 					if(ad!=bd)return 0;
 					break;
 					}
 				case LIBMVL_VECTOR_DOUBLE: {
 					double bd;
 					bd=mvl_vector_data_double(bvec)[bi];
+					if(isnan(ad)) {
+						if(!isnan(bd))return 0;
+						} else
 					if((double)ad!=bd)return 0;
 					break;
 					}
@@ -2067,12 +2086,18 @@ for(i=0;i<N;i++) {
 				case LIBMVL_VECTOR_FLOAT: {
 					double bd;
 					bd=mvl_vector_data_float(bvec)[bi];
+					if(isnan(ad)) {
+						if(!isnan(bd))return 0;
+						} else
 					if(ad!=bd)return 0;
 					break;
 					}
 				case LIBMVL_VECTOR_DOUBLE: {
 					double bd;
 					bd=mvl_vector_data_double(bvec)[bi];
+					if(isnan(ad)) {
+						if(!isnan(bd))return 0;
+						} else
 					if(ad!=bd)return 0;
 					break;
 					}
@@ -3420,6 +3445,7 @@ int mvl_load_extent_index(LIBMVL_CONTEXT *ctx, void *data, LIBMVL_OFFSET64 data_
 {
 LIBMVL_NAMED_LIST *L;
 LIBMVL_VECTOR *vec;
+
 L=mvl_read_named_list(ctx, data, data_size, offset);
 
 mvl_free_extent_index_arrays(ei);
@@ -3507,7 +3533,7 @@ ei->hash_map.vec_count=mvl_vector_length(vec);
 ei->hash_map.vec_types=mvl_vector_data_int32(vec);
 mvl_free_named_list(L);
 
-if(ei->partition.count<1 || ei->partition.count!=ei->hash_map.hash_count+1)return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
+if(ei->partition.count<1 || ei->partition.count!=ei->hash_map.hash_count+1 || ei->hash_map.hash_map_size<1)return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
 
 return(0);
 }

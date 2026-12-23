@@ -351,6 +351,7 @@ typedef struct {
 #define LIBMVL_ERR_NO_DATA		-26
 #define LIBMVL_ERR_MVL_FILE_TOO_SHORT	-27
 #define LIBMVL_ERR_INVALID_START_STOP	-28
+#define LIBMVL_ERR_INDEX_OUT_OF_RANGE	-29
 
 LIBMVL_CONTEXT *mvl_create_context(void);
 void mvl_free_context(LIBMVL_CONTEXT *ctx);
@@ -509,7 +510,7 @@ void mvl_write_postamble(LIBMVL_CONTEXT *ctx);
 /*! @brief Return number of entries in the vector. Currently this is the same as mvl_vector_length() for all types except LIBMVL_PACKED_LIST64
  *  @param vec pointer to start of the vector
  */
-static inline LIBMVL_OFFSET64 mvl_vector_nentries(void *vec)
+static inline LIBMVL_OFFSET64 mvl_vector_nentries(const void *vec)
 {
 LIBMVL_VECTOR_HEADER *vec0=(LIBMVL_VECTOR_HEADER *)vec;
 LIBMVL_OFFSET64 N;
@@ -607,7 +608,7 @@ if(expected_type<0) {
 
 if(!(element_size=mvl_element_size(type)))return LIBMVL_ERR_UNKNOWN_TYPE;
 
-if(mvl_vector_length(vec)*element_size>data_size-offset-sizeof(LIBMVL_VECTOR_HEADER))return(LIBMVL_ERR_INVALID_LENGTH);
+if(mvl_vector_length(vec)>(data_size-offset-sizeof(LIBMVL_VECTOR_HEADER)+element_size-1)/element_size)return(LIBMVL_ERR_INVALID_LENGTH);
 
 switch(type) {
 	case LIBMVL_PACKED_LIST64: {
