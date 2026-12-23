@@ -2,21 +2,30 @@ require("RMVL")
 
 M<-mvl_open("test1.mvl", create=TRUE, append=TRUE)
 
+u<-as.character((1:2e6) %% 15)
+attr(u, "MVL_TYPE")<-10004
+mvl_write_object(M, u, name="u")
+
+v<-as.character((1:3e6) %% 1550)
+attr(v, "MVL_TYPE")<-10004
+mvl_write_object(M, v, name="v")
+
+
 x<-as.character(1:10)
-
 attr(x, "MVL_TYPE")<-10004
-
 mvl_write_object(M, x, name="x")
 
 y<-as.character(11:1024)
-
 attr(y, "MVL_TYPE")<-10004
-
 mvl_write_object(M, y, name="y")
 
 z<-as.character(1025:1500)
-
 mvl_write_object(M, z, name="z") 
+
+t<-as.character(2025:1.5e6)
+mvl_write_object(M, t, name="t")
+
+# length of u, v and t must be above REWRITE_BUF_SIZE
 
 mvl_close(M)
 
@@ -59,6 +68,15 @@ mvl_fused_write_objects(M2, list(w, M["x", ref=TRUE], M["y", ref=TRUE], M["z", r
 
 mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w), name="xyzw1")
 
+mvl_fused_write_objects(M2, list(M["u", ref=TRUE],  M["v", ref=TRUE], M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w), name="uvxyzw1")
+
+mvl_fused_write_objects(M2, list(M["v", ref=TRUE],  M["u", ref=TRUE], M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w), name="vuxyzw1")
+
+mvl_fused_write_objects(M2, list(M["t", ref=TRUE],  M["u", ref=TRUE],  M["v", ref=TRUE], M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w), name="tuvxyzw1")
+
+mvl_fused_write_objects(M2, list(M["u", ref=TRUE],  M["v", ref=TRUE], M["x", ref=TRUE], M["y", ref=TRUE], M["z", ref=TRUE], w, M["t", ref=TRUE]), name="uvxyzwt1")
+
+
 mvl_close(M2)
 
 M2<-mvl_open("test2.mvl")
@@ -95,10 +113,13 @@ compare_vectors(c(x,y,z), M2["xyz1"], "xyz1")
 compare_vectors(c(z,y,x), M2["zyx1"], "zyx1")
 compare_vectors(c(w,x,y), M2["wxy1"], "wxy1")
 compare_vectors(c(x,y,w), M2["xyw1"], "xyw1")
+compare_vectors(c(u,v,x,y,z,w), M2["uvxyzw1"], "uvxyzw1")
 compare_vectors(c(w,x,y,z), M2["wxyz1"], "wxyz1")
 compare_vectors(c(x,y,z,w), M2["xyzw1"], "xyzw1")
-
-
+compare_vectors(c(u,v,x,y,z,w), M2["uvxyzw1"], "uvxyzw1")
+compare_vectors(c(v,u,x,y,z,w), M2["vuxyzw1"], "vuxyzw1")
+compare_vectors(c(t,u,v,x,y,z,w), M2["tuvxyzw1"], "tuvxyzw1")
+compare_vectors(c(u,v,x,y,z,w,t), M2["uvxyzwt1"], "uvxyzwt1")
 
 
 mvl_close(M2)
