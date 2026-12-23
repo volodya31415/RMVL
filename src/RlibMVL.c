@@ -935,7 +935,9 @@ d_offsets=REAL(offsets);
 for(i=0;i<xlength(offsets);i++) {
 	doffset=d_offsets[i];
 	offset=*offset0;
-	if(mvl_validate_vector2(libraries[idx].ctx, offset)) {
+	int err;
+	if((err=mvl_validate_vector2(libraries[idx].ctx, offset))) {
+		warning("Invalid vector %d", err);
 		d_ans[i]=NA_REAL;
 		continue;
 		}
@@ -944,31 +946,46 @@ for(i=0;i<xlength(offsets);i++) {
 	// However this could be problematic because of interpretation of LIBMVL_OFFSET vectors
 	// as incorrectly formed vectors could lead to infinite recursion
 	// For now just return the storage size of data of the vector, not any objects it may be pointing to
+	d_ans[i]=sizeof(LIBMVL_VECTOR_HEADER);
 	switch(mvl_vector_type(vec)) {
 		case LIBMVL_VECTOR_CSTRING:
 		case LIBMVL_VECTOR_UINT8:
 		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
-			d_ans[i]=mvl_vector_length(vec);
+			d_ans[i]+=mvl_vector_length(vec);
 			break;
 		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
-			d_ans[i]=mvl_vector_length(vec)*2.0;
+			d_ans[i]+=mvl_vector_length(vec)*2.0;
 			break;
 		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
 		case LIBMVL_VECTOR_INT32:
 		case LIBMVL_VECTOR_FLOAT:
-			d_ans[i]=mvl_vector_length(vec)*4.0;
+			d_ans[i]+=mvl_vector_length(vec)*4.0;
 			break;
 		case LIBMVL_VECTOR_INT64:
 		case LIBMVL_VECTOR_DOUBLE:
 		case LIBMVL_VECTOR_OFFSET64:
 		case LIBMVL_VECTOR_CHECKSUM:
-			d_ans[i]=mvl_vector_length(vec)*8.0;
+			d_ans[i]+=mvl_vector_length(vec)*8.0;
 			break;
 		case LIBMVL_PACKED_LIST64:
-			d_ans[i]=mvl_vector_length(vec)*8.0+(mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1]-mvl_vector_data_offset(vec)[0]);
+			d_ans[i]+=mvl_vector_length(vec)*8.0+(mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1]-mvl_vector_data_offset(vec)[0]+sizeof(LIBMVL_VECTOR_HEADER));
 			break;
 		default:
 			d_ans[i]=NA_REAL;
+			break;
+		}
+
+	switch(mvl_vector_type(vec)) {
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			LIBMVL_OFFSET64 levels_offset=mvl_vector_enum_levels(vec);
+		
+			LIBMVL_VECTOR * levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[idx].ctx)+levels_offset);
+			d_ans[i]+=mvl_vector_length(levels)*8.0+(mvl_vector_data_offset(levels)[mvl_vector_length(levels)-1]-mvl_vector_data_offset(levels)[0]+sizeof(LIBMVL_VECTOR_HEADER));
+			break;
+			}
+		default:
 			break;
 		}
 	}
