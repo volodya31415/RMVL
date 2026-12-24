@@ -575,6 +575,9 @@ LIBMVL_OFFSET64 char_length, vec_length, i, m, k, i_start, char_start, char_buf_
 LIBMVL_OFFSET64 offset, char_offset;
 unsigned char *char_buffer;
 void *vec_buffer;
+LIBMVL_NAMED_LIST *cache=NULL;
+LIBMVL_AUX64_VECTOR_HEADER vh;
+int enum_type=0;
 
 LIBMVL_OFFSET64 nentries=mvl_vector_nentries(vec);
 
@@ -597,6 +600,109 @@ switch(mvl_vector_type(vec)) {
 			char_length+=mvl_packed_list_get_entry_bytelength(vec, indices[i]);
 			}
 		break;
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+		LIBMVL_OFFSET64 nentries=mvl_vector_length(vec);
+		
+		unsigned char *levels_data=(unsigned char *)data;
+		
+		LIBMVL_OFFSET64 levels_offset=mvl_vector_enum_levels(vec);
+
+		if(mvl_validate_vector_type(levels_offset, LIBMVL_PACKED_LIST64, data, data_length)) {
+			mvl_set_error(ctx, LIBMVL_ERR_CORRUPT_PACKED_LIST);
+			return(LIBMVL_NULL_OFFSET);
+			}
+	
+		LIBMVL_VECTOR * levels=(LIBMVL_VECTOR *)(levels_data+levels_offset);
+		LIBMVL_OFFSET64 nlevels=mvl_vector_nentries(levels);
+		
+		cache=mvl_create_named_list(100);
+		if(cache==NULL) {
+			return(LIBMVL_NULL_OFFSET);
+			}
+		mvl_recompute_named_list_hash(cache);
+
+		switch(mvl_vector_type(vec)) {
+			case LIBMVL_VECTOR_ENUM_STRING_UINT8:{
+				unsigned char *codes=mvl_vector_data_uint8(vec);
+				unsigned char code;
+		
+				for(i=0;i<index_count;i++) {
+					if(indices[i]>nentries)continue;
+					code=codes[indices[i]];
+					if(!code || code>nlevels)continue;
+					code--;
+					char *ch=(char *)mvl_packed_list_get_entry(levels, data, code);
+					LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+					if(mvl_find_list_entry(cache, len, ch))continue;
+					mvl_add_list_entry(cache, len, ch, 1);							
+					}
+				break;
+				}
+			case LIBMVL_VECTOR_ENUM_STRING_UINT16:{
+				unsigned short *codes=mvl_vector_data_uint16(vec);
+				unsigned short code;
+		
+				for(i=0;i<index_count;i++) {
+					if(indices[i]>nentries)continue;
+					code=codes[indices[i]];
+					if(!code || code>nlevels)continue;
+					code--;
+					char *ch=(char *)mvl_packed_list_get_entry(levels, data, code);
+					LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+					if(mvl_find_list_entry(cache, len, ch))continue;
+					mvl_add_list_entry(cache, len, ch, 1);							
+					}
+				break;
+				}
+			case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+				unsigned int *codes=mvl_vector_data_uint32(vec);
+				unsigned int code;
+		
+				for(i=0;i<index_count;i++) {
+					if(indices[i]>nentries)continue;
+					code=codes[indices[i]];
+					if(!code || code>nlevels)continue;
+					code--;
+					char *ch=(char *)mvl_packed_list_get_entry(levels, data, code);
+					LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+					if(mvl_find_list_entry(cache, len, ch))continue;
+					mvl_add_list_entry(cache, len, ch, 1);							
+					}
+				break;
+				}
+			default:
+				break;
+			}
+			
+		if(cache->free>=(1LL<<32)) {
+			mvl_free_named_list(cache);
+			mvl_set_error(ctx, LIBMVL_ERR_INVALID_LENGTH);
+			return(LIBMVL_NULL_OFFSET);			
+			}
+		
+		mvl_sort_named_list(cache);
+
+		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
+		
+		levels_offset=mvl_write_packed_list(ctx, cache->free, cache->tag_length, cache->tag, 0);
+		
+		enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT8;
+                
+                if(cache->free>=(1<<16))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT32;
+                        else
+                if(cache->free>=(1<<8))enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT16;
+			
+		memset(&vh, 0, sizeof(vh));
+		vh.type=enum_type; 
+		vh.length=index_count;
+		vh.aux[0]=levels_offset;
+		vh.metadata=metadata;
+		vec_length=index_count;
+		char_length=0;
+		break;
+		}
 	default:
 		vec_length=index_count;
 		char_length=0;
@@ -609,19 +715,33 @@ if(vec_buf_length*mvl_element_size(mvl_vector_type(vec))>max_buffer) {
 if(vec_buf_length<50)vec_buf_length=50;
 vec_buffer=do_malloc(vec_buf_length, mvl_element_size(mvl_vector_type(vec)));
 
-offset=mvl_start_write_vector(ctx, mvl_vector_type(vec), vec_length, 0, NULL, metadata);
 
-if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64) {
-	char_buf_length=char_length;
-	if(char_buf_length>max_buffer)char_buf_length=max_buffer;
-	if(char_buf_length<100)char_buf_length=100;
-	char_buffer=do_malloc(char_buf_length, 1);
-	char_offset=mvl_start_write_vector(ctx, LIBMVL_VECTOR_UINT8, char_length, 0, NULL, LIBMVL_NO_METADATA);
-	i=char_offset+sizeof(LIBMVL_VECTOR_HEADER);
-	mvl_rewrite_vector(ctx, mvl_vector_type(vec), offset, 0, 1, &i);
-	} else {
-	char_buf_length=0;
-	char_buffer=NULL;
+switch(mvl_vector_type(vec)) {
+	case LIBMVL_PACKED_LIST64: {
+		offset=mvl_start_write_vector(ctx, mvl_vector_type(vec), vec_length, 0, NULL, metadata);
+		char_buf_length=char_length;
+		if(char_buf_length>max_buffer)char_buf_length=max_buffer;
+		if(char_buf_length<100)char_buf_length=100;
+		char_buffer=do_malloc(char_buf_length, 1);
+		char_offset=mvl_start_write_vector(ctx, LIBMVL_VECTOR_UINT8, char_length, 0, NULL, LIBMVL_NO_METADATA);
+		i=char_offset+sizeof(LIBMVL_VECTOR_HEADER);
+		mvl_rewrite_vector(ctx, mvl_vector_type(vec), offset, 0, 1, &i);
+		break;
+		}
+	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+	case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+		offset=mvl_start_write_vector_vh(ctx, (LIBMVL_VECTOR_HEADER*)&vh, 0, NULL);
+		char_buf_length=0;
+		char_buffer=NULL;
+		break;
+		}
+	default: {
+		offset=mvl_start_write_vector(ctx, mvl_vector_type(vec), vec_length, 0, NULL, metadata);
+		char_buf_length=0;
+		char_buffer=NULL;
+		break;
+		}
 	}
 
 i_start=0;
@@ -721,7 +841,126 @@ while(i_start<index_count) {
 			i_start+=N;
 			break;
 			}
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			LIBMVL_VECTOR *levels;
+			LIBMVL_OFFSET64 levels_offset, nlevels;
 
+			LIBMVL_OFFSET64 nentries=mvl_vector_nentries(vec);
+
+			levels_offset=mvl_vector_enum_levels(vec);			
+			unsigned char *levels_data=(unsigned char *)data;			
+			levels=(LIBMVL_VECTOR *)(levels_data+levels_offset);
+			nlevels=mvl_vector_nentries(levels);
+
+			#define REWRITE_VEC(type_in, data_in, type_out, data_out) { \
+			\
+			if(mvl_vector_type(vec)!=type_in) { \
+				if(cache!=NULL)mvl_free_named_list(cache); \
+				free(vec_buffer); \
+				mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE); \
+				return(LIBMVL_NULL_OFFSET); \
+				} \
+			\
+			data_out *buf=(data_out *)vec_buffer; \
+			data_in code; \
+			data_in *codes=(data_in *)mvl_vector_data_uint8(vec); \
+			\
+			for(i=0;i+i_start<vec_length && i<vec_buf_length;i++) { \
+				LIBMVL_OFFSET64 index=indices[i_start+i]; \
+				if(index>=nentries) { \
+					buf[i]=0; \
+					continue; \
+					} \
+				code=codes[index]; \
+				if(!code) { \
+					buf[i]=0; \
+					continue; \
+					} \
+				if(code>nlevels) { \
+					buf[i]=0; \
+					continue; \
+					} \
+				code--; \
+				\
+				char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code); \
+				long long len=mvl_packed_list_get_entry_bytelength(levels, code); \
+				\
+				buf[i]=mvl_find_list_entry(cache, len, ch); \
+				} \
+			i=(i_start+vec_buf_length)>=nentries ? nentries-i_start : vec_buf_length; \
+			mvl_rewrite_vector(ctx, type_out, offset, i_start, i, buf); \
+			i_start+=i; \
+			}
+
+			switch(mvl_vector_type(vec)) {
+				case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+					switch(enum_type) {
+						case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+							break;
+							}
+						default:
+							error("Internal error: unknown enum type %d", enum_type);
+							break;
+						}
+					break;
+				case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+					switch(enum_type) {
+						case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+							break;
+							}
+						default:
+							error("Internal error: unknown enum type %d", enum_type);
+							break;
+						}
+					break;
+				case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+					switch(enum_type) {
+						case LIBMVL_VECTOR_ENUM_STRING_UINT8: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT8, unsigned char)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT16: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT16, unsigned short)
+							break;
+							}
+						case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+							REWRITE_VEC(LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int, LIBMVL_VECTOR_ENUM_STRING_UINT32, unsigned int)
+							break;
+							}
+						default:
+							error("Internal error: unknown enum type %d", enum_type);
+							break;
+						}
+					break;
+					}
+				default:
+					error("Unsupported fuse of MVL_OBJECT into string enum");
+					break;						
+				}
+
+			#undef REWRITE_VEC			
+			break;
+			}
 		default:
 			mvl_set_error(ctx, LIBMVL_ERR_UNKNOWN_TYPE);
 			i_start=index_count;
@@ -730,6 +969,7 @@ while(i_start<index_count) {
 
 free(vec_buffer);
 free(char_buffer);
+if(cache!=NULL)mvl_free_named_list(cache);
 return(offset);
 }
 
