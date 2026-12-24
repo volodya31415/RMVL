@@ -71,12 +71,13 @@ for(i=0;i<libraries_free;i++) {
 	}
 
 if(idx<0 && (libraries_free>=libraries_size)) {
-	libraries_size=2*libraries_size+10;
-	p=calloc(libraries_size, sizeof(*libraries));
+	size_t new_libraries_size=2*libraries_size+10;
+	p=calloc(new_libraries_size, sizeof(*libraries));
 	if(p==NULL) {
 		error("Opening MVL library \"%s\": out of memory", fn);
 		return(R_NilValue);
 		}
+	libraries_size=new_libraries_size;
 	if(libraries_free>0)memcpy(p, libraries, libraries_free*sizeof(*libraries));
 	free(libraries);
 	libraries=p;
@@ -249,6 +250,7 @@ if(p->f==NULL) {
 if(mode==0) {
 	/* Read-only mapping; no need to use up a file descriptor */
 	if(p->modified) {
+		p->modified=0;
 		mvl_close(p->ctx);
 		if(mvl_get_error(p->ctx)!=0)
 			error("Error %d encountered when closing MVL file: %s", mvl_get_error(p->ctx), mvl_strerror(p->ctx));
@@ -303,6 +305,8 @@ if(new_length>0) {
 
 	p->ctx->data=mmap(NULL, new_length, PROT_READ, MAP_SHARED, fileno(p->f), 0);
 	if(p->ctx->data==MAP_FAILED) {
+		p->ctx->data=NULL;
+		p->ctx->data_size=0;
 		error("Memory mapping MVL library: %s", strerror(errno));
 		return(R_NilValue);
 		}
@@ -471,7 +475,10 @@ if(idx>=libraries_free)return(R_NilValue);
 
 p=&(libraries[idx]);
 
-if(p->ctx==NULL)return(R_NilValue);
+if(p->ctx==NULL) {
+	error("context is null");
+	return(R_NilValue);
+	}
 	
 if(MVL_CONTEXT_DATA(p->ctx)==NULL) {
 	error("verify_full_checksums requires mapped library");
@@ -508,7 +515,10 @@ if(idx<0 || idx>=libraries_free) {
 
 p=&(libraries[idx]);
 
-if(p->ctx==NULL)return(R_NilValue);
+if(p->ctx==NULL) {
+	error("context is null");
+	return(R_NilValue);
+	}
 	
 if(MVL_CONTEXT_DATA(p->ctx)==NULL) {
 	error("verify_full_checksums requires mapped library");
@@ -4220,7 +4230,7 @@ for(LIBMVL_OFFSET64 k=0;k<xlength(data_list);k++) {
 	vec_data_length[k]=MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx);
 	}
 
-N=mvl_vector_length(vectors[0]);
+N=mvl_vector_nentries(vectors[0]);
 
 offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT64, N, 0, NULL, LIBMVL_NO_METADATA);
 	
