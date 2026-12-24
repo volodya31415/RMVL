@@ -889,7 +889,7 @@ while(i_start<index_count) {
 				\
 				buf[i]=mvl_find_list_entry(cache, len, ch); \
 				} \
-			i=(i_start+vec_buf_length)>=nentries ? nentries-i_start : vec_buf_length; \
+			i=(i_start+vec_buf_length)>=vec_length ? vec_length-i_start : vec_buf_length; \
 			mvl_rewrite_vector(ctx, type_out, offset, i_start, i, buf); \
 			i_start+=i; \
 			}

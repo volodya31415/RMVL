@@ -53,6 +53,10 @@ idx<-2:8
 mvl_indexed_copy(M2, M["x", ref=TRUE], idx, name="x_idx")
 mvl_indexed_copy(M2, M["y", ref=TRUE], idx, name="y_idx")
 
+idx2<-2+(1:10000) %% 5
+
+mvl_indexed_copy(M2, M["x", ref=TRUE], idx2, name="x_idx2")
+mvl_indexed_copy(M2, M["y", ref=TRUE], idx2, name="y_idx2")
 
 mvl_fused_write_objects(M2, list(M["x", ref=TRUE], M["y", ref=TRUE]), name="xy1")
 
@@ -123,6 +127,9 @@ compare_vectors<-function(a0, b0, test_name="") {
 
 compare_vectors(x[idx], M2["x_idx"], "x_idx")
 compare_vectors(y[idx], M2["y_idx"], "y_idx")
+
+compare_vectors(x[idx2], M2["x_idx2"], "x_idx2")
+compare_vectors(y[idx2], M2["y_idx2"], "y_idx2")
 
 compare_vectors(c(x,y), M2["xy1"], "xy1")
 compare_vectors(c(y,x), M2["yx1"], "xy1")
