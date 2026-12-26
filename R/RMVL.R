@@ -242,7 +242,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
-#' offset<-mvl_start_write_object(Mtmp, runif(10), expected.length=1000, "vec1")
+#' offset<-mvl_start_write_vector(Mtmp, runif(10), expected.length=1000, "vec1")
 #' Mtmp<-mvl_remap(Mtmp)
 #' mvl_rewrite_vector(Mtmp[offset], 50, rnorm(20))
 #' }
