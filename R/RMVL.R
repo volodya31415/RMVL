@@ -1114,6 +1114,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 	#cat("Writing", class(x), typeof(x), "\n")
 	if(length(L)<1)stop("No objects to concatenate")
 	if(!drop.rownames)stop("Cannot write out row names")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	
 	cl<-mvl_class(L[[1]])
 		
