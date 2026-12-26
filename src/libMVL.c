@@ -3508,7 +3508,7 @@ el->size=new_size;
 }
 
 /*! @brief Compute list of extents describing stretches of data with identical values
- *  @param el pointer to previously allocated LIBMVL_PARTITION structure
+ *  @param el pointer to previously created LIBMVL_PARTITION structure
  *  @param count Number of vectors in vec
  *  @param vec Array of vectors with identical number of elements
  *  @param data Mapped data areas (needed to compare strings)
