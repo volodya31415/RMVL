@@ -85,8 +85,10 @@ mvl_open<-function(filename, append=FALSE, create=FALSE) {
 #'
 mvl_remap<-function(MVLHANDLE, append=TRUE) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
-	.Call(remap_library, MVLHANDLE[["handle"]], as.integer(ifelse(append, 1, 0)))
+	mode<-as.integer(ifelse(append, 1, 0))
+	.Call(remap_library, MVLHANDLE[["handle"]], mode)
 	MVLHANDLE[["directory"]]<-mvl_get_directory(MVLHANDLE)
+	MVLHANDLE[["mode"]]<-mode
 	return(MVLHANDLE)
 	}
 	
@@ -191,7 +193,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
 	
 	if(length(L)>0) {
-		for(i in 1:length(L)) {
+		for(i in seq_along(L)) {
 			if(inherits(L[[i]], "factor"))L[[i]]<-as.character(L[[i]])
 			}
 		type<-attr(L[[1]], "MVL_TYPE", exact=TRUE)
@@ -762,13 +764,18 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 			stop("No columns selected")
 			}
 		L<-list()
-		for(k in 1:length(j)) {
+		for(k in seq_along(j)) {
 			L[[k]]<-mvl_indexed_copy(MVLHANDLE, x[,j[k]], indices)
 			}
 		L<-unlist(L)
 		class(L)<-"MVL_OFFSET"
+
+		if(mvl_inherits(indices, "logical"))
+			nrows<-sum(mvl2R(indices))
+			else
+			nrows<-mvl_xlength(indices)
 		
-		metadata.offset<-mvl_write_object_metadata(MVLHANDLE, NULL, class.override="data.frame", names.override=names(x)[j], dim.override=c(mvl_xlength(indices), dim(x)[2]))
+		metadata.offset<-mvl_write_object_metadata(MVLHANDLE, NULL, class.override="data.frame", names.override=names(x)[j], dim.override=c(nrows, dim(x)[2]))
 		
 		offset<-mvl_write_vector(MVLHANDLE, L, metadata.offset)
 		if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
@@ -848,13 +855,11 @@ merge_plan<-mvl_find_matches(L1, L2)
 
 L<-list()
 
-if(length(cols1)>0)
-for(i in 1:length(cols1)) {
+for(i in seq_along(cols1)) {
 	L[[length(L)+1]]<-mvl_indexed_copy(MVLHANDLE, df1[,cols1[[i]],ref=TRUE], merge_plan[["index1"]])
 	}
 
-if(length(cols2)>0)
-for(i in 1:length(cols2)) {
+for(i in seq_along(cols2)) {
 	L[[length(L)+1]]<-mvl_indexed_copy(MVLHANDLE, df2[,cols2[[i]],ref=TRUE], merge_plan[["index2"]])
 	}
 	
@@ -1162,7 +1167,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 			}
 		metadata<-mvl_write_object_metadata(MVLHANDLE, L[[1]], drop.rownames=drop.rownames, dim.override=dims_new)
 		v<-list()
-		for(i in 1:length(L[[1]])) {
+		for(i in seq_along(L[[1]])) {
 			Lcol<-lapply(L, function(x){
 				if(!inherits(x, "MVL_OBJECT")) {
 					if(inherits(x[[i]], "factor"))return(as.character(x[[i]]))
@@ -1497,6 +1502,7 @@ mvl_type_name<-function(x) {
 print.MVL_OBJECT<-function(x, ..., small_length=10) {
 	obj<-unclass(x)
 	object_class<-obj[["metadata"]][["class"]]
+	if(small_length<1)small_length<-1
 	if(is.null(object_class) || any(object_class %in% c("numeric", "integer", "character"))) {
 		tname<-mvl_type_name(obj[["type"]])
 		len<-obj[["length"]]
@@ -1510,7 +1516,7 @@ print.MVL_OBJECT<-function(x, ..., small_length=10) {
 		if(length(nm)<1 || length(od)!=2) 
 			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), ")\n", sep="")
 			else
-		if(length(nm)< small_length) 
+		if(length(nm)<= small_length) 
 			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), " [,c(\"", paste0(nm, collapse="\", \""), "\")] )\n", sep="")
 			else
 			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), " [,c(\"", paste0(nm[1:small_length], collapse="\", \""), "\", ...)] )\n", sep="")
@@ -1520,7 +1526,7 @@ print.MVL_OBJECT<-function(x, ..., small_length=10) {
 		} else {
 		cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), ")\n", sep="")
 		}
-	invisible(obj)
+	invisible(x)
 	}
 	
 #' Verify object integrity. 
@@ -1540,7 +1546,7 @@ mvl_verify<-function(x) {
 	if(inherits(x, "MVL_OBJECT")) {
 		.Call(verify_mvl_object_checksums, x)
 		if(mvl_inherits(x, c("list", "data.frame", "MVL_INDEX")) && (length(x)>0)) {
-			for(i in 1:length(x))mvl_verify(x[[i,ref=TRUE]])
+			for(i in seq_along(x))mvl_verify(x[[i,ref=TRUE]])
 			}			
 		return(invisible(NULL))
 		}
@@ -1556,7 +1562,7 @@ mvl_verify<-function(x) {
 #' @export
 dim.MVL_OBJECT<-function(x) {
 	x2<-unclass(x)
-	if(is.null(x2[["metadata"]]))return(x2[["length"]])
+	if(is.null(x2[["metadata"]]))NULL
 	return(x2[["metadata"]][["dim"]])
 	}
 	
@@ -1627,7 +1633,7 @@ mvl2R<-function(obj, raw=FALSE) {
 		if(...length()>1)stop("Object", obj, "has only two dimensions")
 		n<-obj2[["metadata"]][["names"]]
 		if(...length()<1 || missing(..1)) {
-			j<-1:length(n)
+			j<-seq_along(n)
 			} else {
 			j<-..1
 			if(is.logical(j)) {
@@ -1773,7 +1779,7 @@ mvl2R<-function(obj, raw=FALSE) {
 						vec<-lapply(vec, function(x) {class(x)<-"MVL_OFFSET" ; return(mvl_read_object(obj, x, recurse=recurse, ref=ref, raw=raw)) })
 						} else {
 						lengths<-.Call(read_lengths, obj2[["handle"]], vec)
-						vec<-lapply(1:length(vec), function(i) {
+						vec<-lapply(seq_along(vec), function(i) {
 							x<-vec[i] 
 							class(x)<-"MVL_OFFSET"
 							if(lengths[i]<MVL_SMALL_LENGTH) {
