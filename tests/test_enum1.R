@@ -20,9 +20,11 @@ attr(y, "MVL_TYPE")<-10004
 mvl_write_object(M, y, name="y")
 
 z<-as.character(1025:1500)
+attr(z, "MVL_TYPE")<-10000
 mvl_write_object(M, z, name="z") 
 
 t<-as.character(2025:1.5e6)
+attr(t, "MVL_TYPE")<-10000
 mvl_write_object(M, t, name="t")
 
 # length of u, v and t must be above REWRITE_BUF_SIZE

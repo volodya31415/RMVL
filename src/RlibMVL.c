@@ -12,6 +12,7 @@
 
 #include <R.h>
 #include <Rinternals.h>
+#include "R_ext/Rdynload.h"
 //#include <Rext/Print.h>
 
 #ifdef __WIN32__
@@ -1530,6 +1531,72 @@ for(i=0;i<xlength(tags);i++) {
 		mvl_add_directory_entry(libraries[idx].ctx, *offset, CHAR(sch));
 	}
 return(R_NilValue);
+}
+
+SEXP is_enum_vector_optimal(SEXP data)
+{
+SEXP ans;
+LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
+
+ans=PROTECT(allocVector(LGLSXP, 1));
+LOGICAL(ans)[0]=0;
+
+LIBMVL_OFFSET64 N=xlength(data);
+LIBMVL_OFFSET64 N_max_levels=N>>8;
+
+if(N_max_levels<1 || TYPEOF(data)!=STRSXP) {
+	UNPROTECT(1);
+	return(ans);
+	}
+
+/* Larger savings margin */
+LIBMVL_OFFSET64 N2_max_levels=N>>10;
+
+if(cache==NULL) {
+	UNPROTECT(1);
+	error("Out of memory");
+	return(R_NilValue);
+	}
+mvl_recompute_named_list_hash(cache);
+
+/* Compute levels */
+for(LIBMVL_OFFSET64 i=0;i<N;i++) {
+	SEXP sch=STRING_ELT(data, i);
+	const char *ch;
+	long long len;
+	if(sch==NA_STRING) {
+		continue;
+		} else {
+		ch=CHAR(sch);
+		len=xlength(sch);
+		}
+	if(mvl_find_list_entry(cache, len, ch))continue;
+	mvl_add_list_entry(cache, len, ch, 1);
+	if(cache->free>N_max_levels) {
+		mvl_free_named_list(cache);
+		UNPROTECT(1);
+		return(ans);
+		} else
+	/* Avoid using UINT32 enums unless the savings are large */
+	if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
+		mvl_free_named_list(cache);
+		UNPROTECT(1);
+		return(ans);
+		} else
+	/* The largest enum string is UINT32 */
+	if(cache->free>=(1LLU<<32)) {
+		mvl_free_named_list(cache);
+		UNPROTECT(1);
+		return(ans);
+		}
+	}
+
+
+	
+mvl_free_named_list(cache);
+LOGICAL(ans)[0]=1;
+UNPROTECT(1);
+return(ans);
 }
 
 SEXP write_vector(SEXP idx0, SEXP type0, SEXP data, SEXP metadata_offset)
@@ -6614,6 +6681,7 @@ static const R_CallMethodDef callMethods[] = {
   {"read_vectors_int64",  (DL_FUNC) &read_vectors_int64, 2},
   {"read_vectors_idx3_int64",  (DL_FUNC) &read_vectors_idx3_int64, 3},
   {"add_directory_entries",  (DL_FUNC) &add_directory_entries, 3},
+  {"is_enum_vector_optimal", (DL_FUNC) &is_enum_vector_optimal, 1},
   {"write_vector",  (DL_FUNC) &write_vector, 4},
   {"start_write_vector",  (DL_FUNC) &start_write_vector, 5},
   {"rewrite_vector",  (DL_FUNC) &rewrite_vector, 3},

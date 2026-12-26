@@ -180,6 +180,7 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 			if(inherits(x, "integer64")) type<-10002
 				else
 				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
+			if(type==10000)type<-ifelse(.Call(is_enum_vector_optimal, x), 10004, 10000)
 			}
 		}
 	if(type>0) {
