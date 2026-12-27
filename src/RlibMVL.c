@@ -2692,9 +2692,15 @@ for(k=0;k<xlength(data_list);k++) {
 		}
 	
 	if(TYPEOF(data)!=VECSXP) {
-		total_length+=xlength(data);
-		UNPROTECT(1);
-		continue;
+		if(TYPEOF(data)==RAWSXP) {
+			total_length+=xlength(data)/mvl_element_size(type);
+			UNPROTECT(1);
+			continue;			
+			} else {
+			total_length+=xlength(data);
+			UNPROTECT(1);
+			continue;
+			}
 		}
 	decode_mvl_object(data, &data_idx, &data_offset);
 	UNPROTECT(1);
@@ -3328,6 +3334,14 @@ for(k=0;k<xlength(data_list);k++) {
 					} \
 				\
 				data_out *local_code_map=(data_out *)code_map; \
+				if(nlevels>cache->free) { \
+					UNPROTECT(1); \
+					LIBMVL_OFFSET64 cfree=cache->free; \
+					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
+					error("Duplicate levels: nlevels=%llu vs %llu", nlevels, cfree); \
+					return(R_NilValue); \
+					} \
 				for(j=0;j<nlevels;j++) { \
 					char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, j); \
 					long long len=mvl_packed_list_get_entry_bytelength(levels, j); \
@@ -3514,8 +3528,16 @@ for(k=0;k<xlength(data_list);k++) {
 			vec_idx+=xlength(data);
 			break;
 		case LIBMVL_VECTOR_INT32:
-			mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT32, offset, vec_idx, xlength(data), INTEGER(data));
-			vec_idx+=xlength(data);
+			switch(TYPEOF(data)) {
+				case INTSXP:
+					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT32, offset, vec_idx, xlength(data), INTEGER(data));
+					vec_idx+=xlength(data);
+					break;
+				default:
+					UNPROTECT(1);
+					error("can only write raw, double and integer to INT64");
+					return(R_NilValue);
+				}
 			break;
 		case LIBMVL_VECTOR_INT64:
 			switch(TYPEOF(data)) {
