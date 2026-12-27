@@ -4230,7 +4230,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	}
 
 if(TYPEOF(data_list)!=VECSXP) {
-	error("order_vectors first argument must be a list of data to sort");
+	error("write_hash_vectors first argument must be a list of data to sort");
 	return(R_NilValue);
 	}
 
@@ -4533,7 +4533,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	}
 
 if(TYPEOF(data_list)!=VECSXP) {
-	error("order_vectors first argument must be a list of data to sort");
+	error("write_spatial_groups1 first argument must be a list of data to sort");
 	return(R_NilValue);
 	}
 
@@ -4733,7 +4733,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	}
 
 if(TYPEOF(data_list)!=VECSXP) {
-	error("order_vectors first argument must be a list of data to sort");
+	error("write_spatial_groups first argument must be a list of data to sort");
 	return(R_NilValue);
 	}
 
@@ -5805,12 +5805,12 @@ HASH_MAP *hm;
 SEXP ans, obj;
 	
 if(TYPEOF(data_list0)!=VECSXP) {
-	error("order_vectors first argument must be a list of data to merge");
+	error("find_matches first argument must be a list of data to merge");
 	return(R_NilValue);
 	}
 
 if(TYPEOF(data_list1)!=VECSXP) {
-	error("order_vectors third argument must be a list of data to merge");
+	error("find_matches third argument must be a list of data to merge");
 	return(R_NilValue);
 	}
 

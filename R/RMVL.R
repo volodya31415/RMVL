@@ -192,6 +192,7 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	
 	if(length(L)>0) {
 		for(i in seq_along(L)) {
@@ -320,7 +321,8 @@ mvl_write_string<-function(MVLHANDLE, x, metadata.offset=NULL) {
 #' @export
 #'
 mvl_order_vectors<-function(L, indices=NULL, decreasing=FALSE, sort_function=ifelse(decreasing, 2, 1)) {
-	return(.Call(order_vectors, L, indices, as.integer(sort_function))) 
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
+	return(.Call(order_vectors, L, indices, as.integer(sort_function)))
 	}
 
 #' Return hash values for each row
@@ -343,7 +345,8 @@ mvl_order_vectors<-function(L, indices=NULL, decreasing=FALSE, sort_function=ife
 #' @export
 #'
 mvl_hash_vectors<-function(L, indices=NULL) {
-	return(.Call(hash_vectors, L, indices)) 
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
+	return(.Call(hash_vectors, L, indices))
 	}
 
 #' Write hash values for each row
@@ -371,6 +374,8 @@ mvl_hash_vectors<-function(L, indices=NULL) {
 #'
 mvl_write_hash_vectors<-function(MVLHANDLE, L, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
+	
 	offset<-.Call(write_hash_vectors, unclass(MVLHANDLE)[["handle"]], L)
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
 	return(invisible(offset))
@@ -402,6 +407,7 @@ mvl_write_hash_vectors<-function(MVLHANDLE, L, name=NULL) {
 #'
 mvl_write_groups<-function(MVLHANDLE, L, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	offset<-.Call(write_groups, MVLHANDLE[["handle"]], L)
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
 	return(invisible(offset))
@@ -458,6 +464,7 @@ mvl_get_groups<-function(prev, first_indices) {
 #'
 mvl_write_spatial_index1<-function(MVLHANDLE, L, bits, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	if(length(bits)==1)bits<-rep(bits, length(L))
 	offset<-.Call(write_spatial_groups, unclass(MVLHANDLE)[["handle"]], L, as.integer(bits))
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
@@ -478,6 +485,7 @@ mvl_write_spatial_index1<-function(MVLHANDLE, L, bits, name=NULL) {
 #'
 mvl_write_spatial_groups<-function(MVLHANDLE, L, bits, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	if(length(bits)==1)bits<-rep(bits, length(L))
 	offset<-.Call(write_spatial_groups, unclass(MVLHANDLE)[["handle"]], L, as.integer(bits))
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
@@ -596,6 +604,7 @@ mvl_find_matches<-function(L1, L2, indices1=NULL, indices2=NULL) {
 #' @export
 #'
 mvl_group<-function(L, indices=NULL) {
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	L<-.Call(group_vectors, L, indices)
 	names(L)<-c("stretch_index", "index")
 	return(L) 
@@ -637,6 +646,7 @@ mvl_group_lapply<-function(G, fn) {
 #' @export
 #'
 mvl_compute_repeats<-function(L) {
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	ans<-.Call(compute_repeats, L)
 	return(invisible(ans))
 	}
@@ -673,6 +683,7 @@ mvl_compute_repeats<-function(L) {
 #'
 mvl_write_extent_index<-function(MVLHANDLE, L, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	offset<-.Call(write_extent_index, MVLHANDLE[["handle"]], L)
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 	return(invisible(offset))
