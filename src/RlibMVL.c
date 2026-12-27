@@ -2597,6 +2597,8 @@ LIBMVL_NAMED_LIST *cache=NULL;
 
 LIBMVL_VECTOR *vec;
 
+unsigned int *code_map=NULL;
+
 SEXP ans, class;
 
 int enum_type=0;
@@ -2895,54 +2897,8 @@ switch(type) {
 							}		
 		
 						break;
-					case LIBMVL_VECTOR_ENUM_STRING_UINT8:{
-						LIBMVL_VECTOR *levels;
-						LIBMVL_OFFSET64 levels_offset, nlevels;
-						unsigned int code;
-						int err;
-										
-						levels_offset=mvl_vector_enum_levels(vec);
-					
-						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
-						nlevels=mvl_vector_nentries(levels);
-						
-						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint8(vec)[i];
-							if(!code)continue;
-							if(code>nlevels)continue;
-							code--;
-							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
-							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
-							if(mvl_find_list_entry(cache, len, ch))continue;
-							mvl_add_list_entry(cache, len, ch, 1);							
-							}
-						break;
-						}
-						break;
-					case LIBMVL_VECTOR_ENUM_STRING_UINT16:{
-						LIBMVL_VECTOR *levels;
-						LIBMVL_OFFSET64 levels_offset, nlevels;
-						unsigned int code;
-						int err;
-										
-						levels_offset=mvl_vector_enum_levels(vec);
-					
-						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
-						nlevels=mvl_vector_nentries(levels);
-						
-						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint16(vec)[i];
-							if(!code)continue;
-							if(code>nlevels)continue;
-							code--;
-							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
-							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
-							if(mvl_find_list_entry(cache, len, ch))continue;
-							mvl_add_list_entry(cache, len, ch, 1);							
-							}
-						break;
-						}
-						break;
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
 					case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
 						LIBMVL_VECTOR *levels;
 						LIBMVL_OFFSET64 levels_offset, nlevels;
@@ -2950,17 +2906,15 @@ switch(type) {
 						int err;
 										
 						levels_offset=mvl_vector_enum_levels(vec);
+
+						unsigned char *level_data=(unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx);
 					
-						levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx)+levels_offset);
+						levels=(LIBMVL_VECTOR *)(level_data+levels_offset);
 						nlevels=mvl_vector_nentries(levels);
 						
-						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint32(vec)[i];
-							if(!code)continue;
-							if(code>nlevels)continue;
-							code--;
-							ch=(char *)mvl_packed_list_get_entry(levels, MVL_CONTEXT_DATA(libraries[data_idx].ctx), code);
-							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, code);
+						for(LIBMVL_OFFSET64 i=0;i<nlevels;i++) {
+							ch=(char *)mvl_packed_list_get_entry(levels, level_data, i);
+							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, i);
 							if(mvl_find_list_entry(cache, len, ch))continue;
 							mvl_add_list_entry(cache, len, ch, 1);							
 							}
@@ -3012,6 +2966,13 @@ switch(type) {
 		mvl_sort_named_list(cache);
 
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
+
+		code_map=calloc(cache->free, sizeof(*code_map));
+		if(code_map==NULL) {
+			mvl_free_named_list(cache);
+			error("Out of memory");
+			return(R_NilValue);						
+			}
 		
 		LIBMVL_OFFSET64 levels_offset=mvl_write_packed_list(libraries[idx].ctx, cache->free, cache->tag_length, cache->tag, 0);
 		
@@ -3040,6 +3001,8 @@ switch(type) {
 	}
 
 if(offset==LIBMVL_NULL_OFFSET) {
+	free(code_map);
+	if(cache!=NULL)mvl_free_named_list(cache);
 	error("Cannot start vector");
 	return(R_NilValue);
 	}
@@ -3328,11 +3291,13 @@ for(k=0;k<xlength(data_list);k++) {
 				\
 				if(mvl_vector_type(vec)!=type_in) { \
 					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
 					error("Internal error: vector types do not match %d vs %d", mvl_vector_type(vec), type_in); \
 					} \
 				levels_offset=mvl_vector_enum_levels(vec); \
 				if(levels_offset==0) { \
 					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
 					error("Enum has no levels vector"); \
 					} \
 				\
@@ -3340,6 +3305,7 @@ for(k=0;k<xlength(data_list);k++) {
 				                                 LIBMVL_PACKED_LIST64, \
 				                                 MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx)))!=0) { \
 					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
 					error("Invalid enum levels vector"); \
 					} \
 				\
@@ -3356,8 +3322,17 @@ for(k=0;k<xlength(data_list);k++) {
 				if(buf==NULL) { \
 					UNPROTECT(1); \
 					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
 					error("Out of memory"); \
 					return(R_NilValue); \
+					} \
+				\
+				data_out *local_code_map=(data_out *)code_map; \
+				for(j=0;j<nlevels;j++) { \
+					char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, j); \
+					long long len=mvl_packed_list_get_entry_bytelength(levels, j); \
+					\
+					local_code_map[j]=mvl_find_list_entry(cache, len, ch); \
 					} \
 				\
 				for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) { \
@@ -3373,12 +3348,8 @@ for(k=0;k<xlength(data_list);k++) {
 							buf[i]=0; \
 							continue; \
 							} \
-						code--; \
 						\
-						char *ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code); \
-						long long len=mvl_packed_list_get_entry_bytelength(levels, code); \
-						\
-						buf[i]=mvl_find_list_entry(cache, len, ch); \
+						buf[i]=local_code_map[code-1]; \
 						} \
 					i=(j+REWRITE_BUF_SIZE)>=nentries ? nentries-j : REWRITE_BUF_SIZE; \
 					mvl_rewrite_vector(libraries[idx].ctx, type_out, offset, vec_idx, i, buf); \
@@ -3395,6 +3366,7 @@ for(k=0;k<xlength(data_list);k++) {
 				if(buf==NULL) { \
 					UNPROTECT(1); \
 					if(cache!=NULL)mvl_free_named_list(cache); \
+					free(code_map); \
 					error("Out of memory"); \
 					return(R_NilValue); \
 					} \
@@ -3740,8 +3712,9 @@ for(k=0;k<xlength(data_list);k++) {
 			if(TYPEOF(data)!=STRSXP) {
 				UNPROTECT(1);
 				if(cache!=NULL)mvl_free_named_list(cache);
+				free(code_map);
 				error("Cannot fuse non-string R object of type %d into enum string", TYPEOF(data));
-				return(R_NilValue); \
+				return(R_NilValue);
 				}
 			
 			#define REWRITE_BUF_SIZE (1024*1024)
@@ -3752,6 +3725,7 @@ for(k=0;k<xlength(data_list);k++) {
 			if(buf==NULL) { \
 				UNPROTECT(1); \
 				if(cache!=NULL)mvl_free_named_list(cache); \
+				free(code_map); \
 				error("Out of memory"); \
 				return(R_NilValue); \
 				} \
@@ -3814,7 +3788,10 @@ if(vec_idx>total_length) {
 if(char_idx>char_total_length) {
 	error("Internal error: char_idx=%llu > char_total_length=%lld", char_idx, char_total_length);
 	}
-	
+
+free(code_map);
+if(cache!=NULL)mvl_free_named_list(cache);
+
 ans=PROTECT(allocVector(REALSXP, 1));
 REAL(ans)[0]=*doffset;
 
@@ -3822,7 +3799,6 @@ class=PROTECT(allocVector(STRSXP, 1));
 SET_STRING_ELT(class, 0, mkChar("MVL_OFFSET"));
 classgets(ans, class);
 UNPROTECT(2);
-if(cache!=NULL)mvl_free_named_list(cache);
 return(ans);
 }
 
