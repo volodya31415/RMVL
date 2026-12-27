@@ -1536,8 +1536,6 @@ return(R_NilValue);
 SEXP is_enum_vector_optimal(SEXP data)
 {
 SEXP ans;
-LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
-
 ans=PROTECT(allocVector(LGLSXP, 1));
 LOGICAL(ans)[0]=0;
 
@@ -1551,6 +1549,8 @@ if(N_max_levels<1 || TYPEOF(data)!=STRSXP) {
 
 /* Larger savings margin */
 LIBMVL_OFFSET64 N2_max_levels=N>>10;
+
+LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
 
 if(cache==NULL) {
 	UNPROTECT(1);
