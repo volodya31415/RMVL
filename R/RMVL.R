@@ -1941,10 +1941,25 @@ print.MVL_INDEX<-function(x, ...) {
 		vec_types<-unlist(mvl2R(obj2["vec_types"]))
 		cat("MVL_INDEX(extent index using ", length(vec_types), " column",ifelse(length(vec_types)>1, "s", ""),": ", paste(unlist(lapply(vec_types, mvl_type_name)), collapse=","), ")\n", sep="")
 		return(invisible(obj))
-		}
+		} else
 	if(index_type==2) {
 		vec_bits<-unlist(mvl2R(obj2["bits"]))
 		cat("MVL_INDEX(spatial_index1 using ", length(vec_bits), " column",ifelse(length(vec_bits)>1, "s", ""),")\n", sep="")
+		return(invisible(obj))
+		} else
+	if(index_type==3) {
+		key_bits<-unlist(mvl2R(obj2["key_bits"]))
+		check_bits<-unlist(mvl2R(obj2["check_bits"]))
+		flags_int<-unlist(mvl2R(obj2["flags"]))
+		flags<-c()
+		if(bitwAnd(flags_int, 1))flags<-c(flags, "POSITION_EXACT")
+		if(bitwAnd(flags_int, 2))flags<-c(flags, "HASH_EXACT")
+		if(bitwAnd(flags_int, 4))flags<-c(flags, "USING_HASH")
+		cat("MVL_INDEX(sorted_hash_index using ", 
+			key_bits, " key bit",ifelse(key_bits>1, "s", ""),
+			", ", check_bits, " check bit",ifelse(key_bits>1, "s", ""),
+			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
+			")\n", sep="")
 		return(invisible(obj))
 		}
 	cat("MVL_INDEX(unknown index type)\n")
