@@ -3896,7 +3896,6 @@ shm->key_map=malloc((1+(1LLU<<key_bits))*sizeof(*shm->key_map));
 shm->indices=malloc(count*sizeof(*shm->indices));
 keys_vector=(LIBMVL_VECTOR *)malloc(count*sizeof(*keys)+sizeof(LIBMVL_VECTOR_HEADER));
 
-
 if(shm->key_map==NULL || shm->indices==NULL || keys_vector==NULL) {
 	//fprintf(stderr, "key_map=%p indices=%p keys_vector=%p\n", shm->key_map, shm->indices, keys_vector);
 	free(shm->key_map);
@@ -3911,14 +3910,10 @@ keys_vector->header.type=LIBMVL_VECTOR_OFFSET64;
 keys_vector->header.length=count;
 keys=mvl_vector_data_offset(keys_vector);
 
-fprintf(stderr, "line2 %d\n", __LINE__);
-
 for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 	shm->indices[i]=i;
 	keys[i]=hash[i] & ((1LLU<<key_bits)-1);
 	}
-
-fprintf(stderr, "line2 %d\n", __LINE__);
 
 if(mvl_sort_indices(count, shm->indices, 1, &keys_vector, (void **)&keys_vector, LIBMVL_SORT_LEXICOGRAPHIC)) {
 	free(shm->key_map);
@@ -3928,28 +3923,27 @@ if(mvl_sort_indices(count, shm->indices, 1, &keys_vector, (void **)&keys_vector,
 	return(NULL);	
 	}
 
-fprintf(stderr, "line2 %d\n", __LINE__);
-fprintf(stderr, "%llu %llu %llu : 0x%llx 0x%llx 0x%llx : 0x%llx 0x%llx 0x%llx\n", shm->indices[0], shm->indices[1], shm->indices[2],
-	keys[shm->indices[0]], keys[shm->indices[1]], keys[shm->indices[2]],
-	hash[shm->indices[0]], hash[shm->indices[1]], hash[shm->indices[2]]
-	);
+//fprintf(stderr, "%llu %llu %llu : 0x%llx 0x%llx 0x%llx : 0x%llx 0x%llx 0x%llx\n", shm->indices[0], shm->indices[1], shm->indices[2],
+//	keys[shm->indices[0]], keys[shm->indices[1]], keys[shm->indices[2]],
+//	hash[shm->indices[0]], hash[shm->indices[1]], hash[shm->indices[2]]
+//	);
+LIBMVL_OFFSET64 check_mask=(1LLU<<check_bits)-1;
+LIBMVL_OFFSET64 index_mask=((1LLU<<count_bits)-1);
+LIBMVL_OFFSET64 key_mask=((1LLU<<key_bits)-1);
 
 shm->key_map[0]=0;
 LIBMVL_OFFSET64 prev_key=0;
 for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 	LIBMVL_OFFSET64 k=shm->indices[i];
 	LIBMVL_OFFSET64 key=keys[k];
-	shm->indices[i]|= ((((hash[k])>>key_bits) & ((1LLU<<check_bits)-1))<<count_bits);
+	shm->indices[i]|= ((((hash[k])>>key_bits) & check_mask)<<count_bits);
 	if(key==prev_key)continue;
 
-	for(LIBMVL_OFFSET64 j=prev_key+1;j<key;j++)shm->key_map[j]=shm->key_map[prev_key];
+	for(LIBMVL_OFFSET64 j=prev_key+1;j<=key;j++)shm->key_map[j]=i;
 	prev_key=key;
-	shm->key_map[prev_key]=i;
 	}
-fprintf(stderr, "line2 %d\n", __LINE__);
 
 for(LIBMVL_OFFSET64 j=prev_key+1;j<(1+(1LLU<<key_bits));j++)shm->key_map[j]=count;
-fprintf(stderr, "line2 %d\n", __LINE__);
 
 shm->flags|=MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT
 	| MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT
@@ -3957,10 +3951,6 @@ shm->flags|=MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT
 	| MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP 
 	| MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES;
 
-LIBMVL_OFFSET64 check_mask=((1LLU<<check_bits)-1);
-LIBMVL_OFFSET64 index_mask=((1LLU<<count_bits)-1);
-LIBMVL_OFFSET64 key_mask=((1LLU<<key_bits)-1);
-fprintf(stderr, "line2 %d\n", __LINE__);
 
 for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 	LIBMVL_OFFSET64 key=hash[i] & key_mask;
@@ -3971,12 +3961,11 @@ for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
 		if(idx1!=i) shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT;
 		if(hash[idx1]!=hash[i]) {
-			fprintf(stderr, "Hash mismatch hash[%llu]=%08llx != hash[%llu]=%08llx\n", idx1, hash[idx1], i, hash[i]);
+			//fprintf(stderr, "Hash mismatch hash[%llu]=%08llx != hash[%llu]=%08llx\n", idx1, hash[idx1], i, hash[i]);
 			shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT;
 			}
 		}
 	}
-fprintf(stderr, "line2 %d\n", __LINE__);
 
 free(keys_vector);
 return(shm);

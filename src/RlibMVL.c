@@ -226,7 +226,7 @@ LIBMVL_OFFSET64 new_length;
 void *data;
 size_t cur;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("close_library requires a single integer");
 	return(R_NilValue);
 	}
@@ -335,7 +335,7 @@ SEXP close_library(SEXP idx0)
 {
 int idx; 
 MMAPED_LIBRARY *p;
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("close_library requires a single integer");
 	return(R_NilValue);
 	}
@@ -379,7 +379,7 @@ int idx;
 MMAPED_LIBRARY *p;
 LIBMVL_OFFSET64 offset;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("compute_full_checksums requires a single integer");
 	return(R_NilValue);
 	}
@@ -467,7 +467,7 @@ SEXP verify_full_checksums(SEXP idx0)
 int idx; 
 MMAPED_LIBRARY *p;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("verify_full_checksums requires a single integer");
 	return(R_NilValue);
 	}
@@ -794,7 +794,7 @@ const char *tag0;
 long i;
 LIBMVL_OFFSET64 offset;
 double *doffset=(double *)&offset;
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("find_directory_entries first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -838,7 +838,7 @@ LIBMVL_NAMED_LIST *dir;
 
 double *dp;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("get_directory first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -879,7 +879,7 @@ LIBMVL_OFFSET64 offset;
 LIBMVL_VECTOR *vec;
 double *d_ans, *d_offsets;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("read_lengths first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -928,7 +928,7 @@ LIBMVL_OFFSET64 offset;
 LIBMVL_VECTOR *vec;
 double *d_ans, *d_offsets;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("read_storage_size first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1019,7 +1019,7 @@ double *d_ans, *d_offsets;
 LIBMVL_VEC_STATS stats;
 int nfields=sizeof(stats)/sizeof(double);
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("find_directory_entry first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1066,7 +1066,7 @@ LIBMVL_VECTOR *vec;
 int *p_ans;
 double *p_offsets;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("find_directory_entry first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1114,7 +1114,7 @@ double *pd;
 int *pi;
 unsigned char *pc;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("find_directory_entry first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1252,7 +1252,7 @@ double *pd;
 int *pi;
 unsigned char *pc;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("read_vectors_idx_raw2 first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1404,7 +1404,7 @@ LIBMVL_VECTOR *vec;
 
 double *p_offsets, *p_ans;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("read_vectors_idx_raw2 first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1463,7 +1463,7 @@ double *doffset2=(double *)&offset;
 LIBMVL_VECTOR *vec;
 double *dans;
 int err;
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("read_metadata first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1506,7 +1506,7 @@ int idx;
 double doffset;
 SEXP sch;
 LIBMVL_OFFSET64 *offset=(LIBMVL_OFFSET64 *)&doffset;
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("add_directory_entries first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1621,7 +1621,7 @@ int *pi;
 
 SEXP ans, class;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -1643,7 +1643,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	return(R_NilValue);
 	}
 
-if(length(type0)!=1) {
+if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_vector second argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -2054,7 +2054,7 @@ int *pi;
 
 SEXP ans, class;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -2076,7 +2076,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	return(R_NilValue);
 	}
 
-if(length(type0)!=1) {
+if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_vector second argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -2604,7 +2604,7 @@ SEXP ans, class;
 
 int enum_type=0;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -2631,7 +2631,7 @@ if(TYPEOF(data_list)!=VECSXP) {
 	return(R_NilValue);
 	}
 
-if(length(type0)!=1) {
+if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector second argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -3839,7 +3839,7 @@ LIBMVL_VECTOR *vec;
 
 SEXP ans, class;
 
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -4230,7 +4230,7 @@ double *doffset=(double *)&offset;
 
 SEXP ans, class;
 	
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -4354,7 +4354,7 @@ LIBMVL_NAMED_LIST *L;
 
 SEXP ans, class;
 	
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_groups first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -4533,7 +4533,7 @@ LIBMVL_NAMED_LIST *L;
 
 SEXP ans, class;
 	
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -4733,7 +4733,7 @@ LIBMVL_NAMED_LIST *L;
 
 SEXP ans, class;
 	
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("fused_write_vector first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -5170,7 +5170,7 @@ switch(TYPEOF(sexp)) {
 				break;
 			default:
 				if(expected_type>=0) {
-					error("using numeric() values to query MVL vector of type %d", expected_type);
+					error("using integer() values to query MVL vector of type %d", expected_type);
 					warn_once=0;
 					}
 				for(LIBMVL_OFFSET64 i=i0;i<i1;i++)
@@ -6383,7 +6383,7 @@ LIBMVL_EXTENT_INDEX ei;
 
 SEXP ans, class;
 	
-if(length(idx0)!=1) {
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_extent_index first argument must be a single integer");
 	return(R_NilValue);
 	}
@@ -6528,6 +6528,12 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 
 hash=calloc(Nv, sizeof(*hash));
 
+if(hash==NULL) {
+	mvl_free_extent_index_arrays(&ei);
+	error("Out of memory");
+	return(R_NilValue);	
+	}
+
 for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 
 for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
@@ -6659,12 +6665,10 @@ LIBMVL_OFFSET64 data_offset;
 LIBMVL_OFFSET64 offset;
 double *doffset=(double *)&offset;
 
-LIBMVL_EXTENT_INDEX ei;
-
 SEXP ans, class;
 	
 if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
-	error("write_extent_index first argument must be a single integer");
+	error("write_sorted_hash_map_index first argument must be a single integer");
 	return(R_NilValue);
 	}
 idx=INTEGER(idx0)[0];
@@ -6740,8 +6744,7 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 			error("Not an MVL object");
 			return(R_NilValue);
 			}
-		Nv=mvl_vector_length(vec);
-		if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64)Nv--;
+		Nv=mvl_vector_nentries(vec);
 		break;
 	default:
 		error("Cannot handle R vector of type %d", TYPEOF(VECTOR_ELT(data_list, 0)));
@@ -6760,7 +6763,7 @@ if(do_hash) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, ei.hash_map.vec_types[i], hash)) {
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
 			UNPROTECT(1);
 			return(R_NilValue);
 			}
@@ -6847,7 +6850,7 @@ if(key_bits<1)key_bits=1;
 int check_bits=64-key_bits;
 if(check_bits+index_bits>64)check_bits=64-index_bits;
 
-fprintf(stderr, "Computing sorted hash map with index_bits=%d key_bits=%d check_bits=%d N=%llu\n", index_bits, key_bits, check_bits, Nv);
+//fprintf(stderr, "Computing sorted hash map with index_bits=%d key_bits=%d check_bits=%d N=%llu\n", index_bits, key_bits, check_bits, Nv);
 
 LIBMVL_SORTED_HASH_MAP *shm=mvl_compute_sort_hash_map_in_memory(Nv, hash, key_bits, check_bits);
 if(shm==NULL) {
@@ -6858,17 +6861,12 @@ if(shm==NULL) {
 
 if(do_hash)shm->flags|=MVL_SORTED_HASH_MAP_FLAG_USING_HASH;
 
-fprintf(stderr, "Writing sorted hash map\n");
+//fprintf(stderr, "Writing sorted hash map\n");
 
 offset=mvl_write_sorted_hash_map_index(libraries[idx].ctx, shm);
 
-fprintf(stderr, "line %d\n", __LINE__);
-
 mvl_free_sorted_hash_map(shm);
-
-fprintf(stderr, "line %d\n", __LINE__);
 free(hash);
-fprintf(stderr, "line %d\n", __LINE__);
 	
 ans=PROTECT(allocVector(REALSXP, 1));
 REAL(ans)[0]=*doffset;
@@ -6879,6 +6877,353 @@ classgets(ans, class);
 UNPROTECT(2);
 
 return(ans);	
+}
+
+SEXP sorted_hash_map_index_lapply(SEXP index0, SEXP data_list, SEXP fn, SEXP env)
+{
+LIBMVL_OFFSET64 data_offset, index_offset, Nv, indices_free, *hash, k;
+int data_idx, index_idx, err;
+LIBMVL_VECTOR *vec;
+SEXP ans, sa, R_fcall, tmp;
+double *pd;
+LIBMVL_SORTED_HASH_MAP shm;
+
+if(TYPEOF(data_list)!=VECSXP) {
+	error("Second argument should be a list (or data frame) of vectors to query");
+	return(R_NilValue);
+	}
+	
+decode_mvl_object(index0, &index_idx, &index_offset);
+
+if(index_idx<0) {
+	error("sorted hash map index is not an MVL OBJECT");
+	return(R_NilValue);
+	}
+
+memset(&shm, 0, sizeof(shm));
+
+if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DATA(libraries[index_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[index_idx].ctx), index_offset, &shm))!=0) {
+	error("Error accessing sorted hash map index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
+	return(R_NilValue);
+	}
+	
+switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
+	case REALSXP:
+	case INTSXP:
+	case STRSXP:
+		Nv=xlength(VECTOR_ELT(data_list, 0));
+		break;
+	case VECSXP:
+		decode_mvl_object(PROTECT(VECTOR_ELT(data_list, 0)), &data_idx, &data_offset);
+		UNPROTECT(1);
+		vec=get_mvl_vector(data_idx, data_offset);
+		if(vec==NULL) {
+			mvl_free_sorted_hash_map(&shm);
+			error("Not an MVL object");
+			return(R_NilValue);
+			}
+		Nv=mvl_vector_length(vec);
+		if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64)Nv--;
+		break;
+	default:
+		mvl_free_sorted_hash_map(&shm);
+		error("Cannot handle R vector of type %d", TYPEOF(VECTOR_ELT(data_list, 0)));
+		return(R_NilValue);
+		break;
+	}
+	
+
+hash=calloc(Nv, sizeof(*hash));
+
+if(hash==NULL) {
+	mvl_free_sorted_hash_map(&shm);
+	error("Out of memory");
+	return(R_NilValue);	
+	}
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+
+for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+	if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+		UNPROTECT(1);
+		return(R_NilValue);
+		}
+	UNPROTECT(1);
+	}
+	
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+	
+ans=PROTECT(allocVector(VECSXP, Nv));	
+
+R_fcall = PROTECT(lang3(fn, R_NilValue, R_NilValue));
+
+LIBMVL_OFFSET64 check_mask=((1LLU<<shm.check_bits)-1);
+LIBMVL_OFFSET64 index_mask=((1LLU<<shm.index_bits)-1);
+LIBMVL_OFFSET64 key_mask=((1LLU<<shm.key_bits)-1);
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	
+	indices_free=0;
+
+	LIBMVL_OFFSET64 key=hash[i] & key_mask;
+	LIBMVL_OFFSET64 check=((hash[i])>>shm.key_bits) & check_mask;
+	for(LIBMVL_OFFSET64 j=shm.key_map[key]; j<shm.key_map[key+1];j++) {
+		LIBMVL_OFFSET64 idx0=shm.indices[j];
+		if(((idx0>>shm.index_bits) & check_mask)!=check)continue;
+		indices_free++;
+		}
+	
+	
+	if(indices_free<1)continue;
+	
+	sa=PROTECT(allocVector(REALSXP, indices_free));
+	pd=REAL(sa);
+
+	k=0;
+	for(LIBMVL_OFFSET64 j=shm.key_map[key]; j<shm.key_map[key+1];j++) {
+		LIBMVL_OFFSET64 idx0=shm.indices[j];
+		if(((idx0>>shm.index_bits) & check_mask)!=check)continue;
+		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
+		pd[k]=idx1+1;
+		k++;
+		}
+	
+	if(k!=indices_free) {
+		mvl_free_sorted_hash_map(&shm);
+		free(hash);
+		UNPROTECT(3);
+		error("Internal error k=%lld indices_free=%lld", k, indices_free);
+		return(R_NilValue);
+		}
+
+	SETCADR(R_fcall, ScalarReal(i+1));
+	SETCADDR(R_fcall, sa);
+//	fprintf(stderr, "%lld %d %d %d (a)\n", i, MAYBE_REFERENCED(sa), -1, -1);
+	tmp=PROTECT(eval(R_fcall, env));
+//	if(MAYBE_REFERENCED(tmp))tmp=duplicate(tmp);
+//	fprintf(stderr, "%lld %d %d %d (b)\n", i, MAYBE_REFERENCED(sa), -1, MAYBE_REFERENCED(tmp));
+
+	SET_VECTOR_ELT(ans, i, tmp);
+	UNPROTECT(2);
+	}
+	
+mvl_free_sorted_hash_map(&shm);
+	
+free(hash);
+
+UNPROTECT(2);
+return(ans);
+}
+
+SEXP sorted_hash_map_index_matches(SEXP index0, SEXP data_list)
+{
+LIBMVL_OFFSET64 data_offset, index_offset, Nv, indices_free, *hash, k;
+int data_idx, index_idx, err;
+LIBMVL_VECTOR *vec;
+SEXP ans, sa, R_fcall, tmp;
+LIBMVL_SORTED_HASH_MAP shm;
+
+if(TYPEOF(data_list)!=VECSXP) {
+	error("Second argument should be a list (or data frame) of vectors to query");
+	return(R_NilValue);
+	}
+	
+decode_mvl_object(index0, &index_idx, &index_offset);
+
+if(index_idx<0) {
+	error("sorted hash map index is not an MVL OBJECT");
+	return(R_NilValue);
+	}
+
+memset(&shm, 0, sizeof(shm));
+
+if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DATA(libraries[index_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[index_idx].ctx), index_offset, &shm))!=0) {
+	error("Error accessing sorted hash map index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
+	return(R_NilValue);
+	}
+	
+switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
+	case REALSXP:
+	case INTSXP:
+	case STRSXP:
+		Nv=xlength(VECTOR_ELT(data_list, 0));
+		break;
+	case VECSXP:
+		decode_mvl_object(PROTECT(VECTOR_ELT(data_list, 0)), &data_idx, &data_offset);
+		UNPROTECT(1);
+		vec=get_mvl_vector(data_idx, data_offset);
+		if(vec==NULL) {
+			mvl_free_sorted_hash_map(&shm);
+			error("Not an MVL object");
+			return(R_NilValue);
+			}
+		Nv=mvl_vector_nentries(vec);
+		break;
+	default:
+		mvl_free_sorted_hash_map(&shm);
+		error("Cannot handle R vector of type %d", TYPEOF(VECTOR_ELT(data_list, 0)));
+		return(R_NilValue);
+		break;
+	}
+	
+
+hash=calloc(Nv, sizeof(*hash));
+
+if(hash==NULL) {
+	mvl_free_sorted_hash_map(&shm);
+	error("Out of memory");
+	return(R_NilValue);	
+	}
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+
+for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+	if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+		mvl_free_sorted_hash_map(&shm);
+		free(hash);
+		UNPROTECT(1);
+		return(R_NilValue);
+		}
+	UNPROTECT(1);
+	}
+	
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+
+LIBMVL_OFFSET64 total_matches=0;
+LIBMVL_OFFSET64 check_mask=((1LLU<<shm.check_bits)-1);
+LIBMVL_OFFSET64 index_mask=((1LLU<<shm.index_bits)-1);
+LIBMVL_OFFSET64 key_mask=((1LLU<<shm.key_bits)-1);
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	
+	LIBMVL_OFFSET64 key=hash[i] & key_mask;
+	LIBMVL_OFFSET64 check=((hash[i])>>shm.key_bits) & check_mask;
+	LIBMVL_OFFSET64 matches=0;
+	for(LIBMVL_OFFSET64 j=shm.key_map[key]; j<shm.key_map[key+1];j++) {
+		LIBMVL_OFFSET64 idx0=shm.indices[j];
+		if(((idx0>>shm.index_bits) & check_mask)!=check)continue;
+		matches++;
+		}
+	if(matches<1)matches=1;
+	total_matches+=matches;
+	}
+
+ans=PROTECT(allocVector(VECSXP, 3));	
+SEXP query_index=PROTECT(allocVector(REALSXP, total_matches));
+SEXP match_index=PROTECT(allocVector(REALSXP, total_matches));
+SEXP stretch_index=PROTECT(allocVector(REALSXP, Nv+1));
+
+SET_VECTOR_ELT(ans, 0, query_index);
+SET_VECTOR_ELT(ans, 1, match_index);
+SET_VECTOR_ELT(ans, 2, stretch_index);
+
+double *qi=REAL(query_index);
+double *mi=REAL(match_index);
+double *si=REAL(stretch_index);
+
+LIBMVL_OFFSET64 qi_idx=0, si_idx=1;
+si[0]=1;
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	LIBMVL_OFFSET64 key=hash[i] & key_mask;
+	LIBMVL_OFFSET64 check=((hash[i])>>shm.key_bits) & check_mask;
+	LIBMVL_OFFSET64 matches=0;
+	
+	for(LIBMVL_OFFSET64 j=shm.key_map[key]; j<shm.key_map[key+1];j++) {
+		LIBMVL_OFFSET64 idx0=shm.indices[j];
+		if(((idx0>>shm.index_bits) & check_mask)!=check)continue;
+		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
+		qi[qi_idx]=i+1;
+		mi[qi_idx]=idx1+1;
+		qi_idx++;
+		matches++;
+		}
+	if(matches<1) {
+		qi[qi_idx]=i+1;
+		mi[qi_idx]=NA_REAL;
+		qi_idx++;
+		}
+	si[si_idx]=qi_idx+1;
+	si_idx++;	
+	}
+
+if(qi_idx!=total_matches || si_idx!=Nv+1) {
+	mvl_free_sorted_hash_map(&shm);
+	free(hash);
+	error("Internal error %lld vs %lld or %lld vs %lld\n", qi_idx, total_matches, si_idx, Nv+1);	
+	}
+
+mvl_free_sorted_hash_map(&shm);
+free(hash);
+
+UNPROTECT(4);
+return(ans);
+}
+
+SEXP sorted_hash_map_index_scan(SEXP index0, SEXP fn, SEXP env)
+{
+LIBMVL_OFFSET64 index_offset, Nv, indices_free, k;
+int index_idx, err;
+SEXP ans, sa, R_fcall, tmp;
+double *pd;
+LIBMVL_SORTED_HASH_MAP shm;
+
+decode_mvl_object(index0, &index_idx, &index_offset);
+
+memset(&shm, 0, sizeof(shm));
+
+if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DATA(libraries[index_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[index_idx].ctx), index_offset, &shm))!=0) {
+	error("Error accessing sorted hash map index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
+	return(R_NilValue);
+	}
+
+if(!(shm.flags & MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT)) {
+	mvl_free_sorted_hash_map(&shm);
+	error("For now we only support scan of sorted hash map indices that are position exact");
+	return(R_NilValue);
+	}
+
+Nv=shm.indices_free;
+
+LIBMVL_OFFSET64 index_mask=((1LLU<<shm.index_bits)-1);
+
+	
+ans=PROTECT(allocVector(VECSXP, Nv));	
+
+R_fcall = PROTECT(lang3(fn, R_NilValue, R_NilValue));
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	
+	indices_free=1;
+		
+	if(indices_free<1)continue;
+	
+	sa=PROTECT(allocVector(REALSXP, indices_free));
+	pd=REAL(sa);
+
+	/*
+	k=0;
+	for(LIBMVL_OFFSET64 j=0;j<el.count;j++) {
+		for(LIBMVL_OFFSET64 m=el.start[j]; m<el.stop[j];m++,k++)
+			pd[k]=m+1;
+		}
+	*/
+	pd[0]=(shm.indices[i] & index_mask)+1;
+
+	SETCADR(R_fcall, ScalarReal(i+1));
+	SETCADDR(R_fcall, sa);
+//	fprintf(stderr, "%lld %d %d %d (a)\n", i, MAYBE_REFERENCED(sa), -1, -1);
+	tmp=PROTECT(eval(R_fcall, env));
+//	if(MAYBE_REFERENCED(tmp))tmp=duplicate(tmp);
+//	fprintf(stderr, "%lld %d %d %d (b)\n", i, MAYBE_REFERENCED(sa), -1, MAYBE_REFERENCED(tmp));
+
+	SET_VECTOR_ELT(ans, i, tmp);
+	UNPROTECT(2);
+	}
+	
+mvl_free_sorted_hash_map(&shm);
+	
+UNPROTECT(2);
+return(ans);
 }
 
 static const R_CMethodDef cMethods[] = {
@@ -6932,6 +7277,9 @@ static const R_CallMethodDef callMethods[] = {
   {"extent_index_lapply",  (DL_FUNC) &extent_index_lapply, 4},
   {"extent_index_scan",  (DL_FUNC) &extent_index_scan, 3},
   {"write_sorted_hash_map_index",  (DL_FUNC) &write_sorted_hash_map_index, 3},
+  {"sorted_hash_map_index_lapply",  (DL_FUNC) &sorted_hash_map_index_lapply, 4},
+  {"sorted_hash_map_index_scan",  (DL_FUNC) &sorted_hash_map_index_scan, 3},
+  {"sorted_hash_map_index_matches",  (DL_FUNC) &sorted_hash_map_index_matches, 2},
   {"get_status",  (DL_FUNC) &get_status, 0},
    {NULL, NULL, 0}
 };

@@ -1975,11 +1975,15 @@ print.MVL_INDEX<-function(x, ...) {
 #'
 #' For an index created with \code{mvl_write_spatial_index1} we return the indices of nearby rows. The user should apply an additional cut to narrow down to actual indices needed.
 #'
-#' For an index created with \code{mvl_write_extent_index} we return the indices of rows with identical hashes. Even though 64-bit hashes produce very few collisions, it is recommended to apply additional cut to ensure that only the exactly matching rows are returned.
+#' For an index created with \code{mvl_write_extent_index} or \code{mvl_write_sorted_hash_map_index} we return the indices of rows with matching hashes. Even though 64-bit hashes produce very few collisions, it is recommended to apply additional cut to ensure that only the exactly matching rows are returned.
+#' Indices marked with flag POSITION_EXACT do not need this check.
 #'
-#' @param index  MVL_OBJECT computed by \code{mvl_write_spatial_index1} or \code{mvl_write_extent_index} 
-#' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.fame.
-#' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices
+#' @param index  MVL_OBJECT computed by \code{mvl_write_spatial_index1} or \code{mvl_write_extent_index}
+#' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.frame. 
+#' 	             When this parameter is missing some indices support scanning through groups of the entire index.
+#' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices.
+#'                   When this parameter is missing some indices support returning a list of three columns describing matches.
+#' 		     The first column gives indices into the query rows, the second column gives indices of matches and the third column describes stretches of repeated indices in the first column.
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
 #'  
@@ -1997,6 +2001,7 @@ print.MVL_INDEX<-function(x, ...) {
 #' @export
 #'
 mvl_index_lapply<-function(index, data_list, fn) {
+	if(inherits(data_list, "MVL_OBJECT"))data_list<-mvl_read_object(data_list, (unclass(data_list))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 	index_type<-mvl2R(index["index_type"])
 	if(index_type==1) {
 		if(missing(data_list))
@@ -2004,10 +2009,20 @@ mvl_index_lapply<-function(index, data_list, fn) {
 			else
 			L<-.Call(extent_index_lapply, index, data_list, fn, new.env())
 		return(L)
-		}
+		} else
 	if(index_type==2) {
 		if(missing(data_list))stop("Spatial index1 does not support full index scan")
 		L<-.Call(neighbors_lapply, index, data_list, fn, new.env())
+		return(L)
+		} else
+	if(index_type==3) {
+		if(missing(data_list))
+			L<-.Call(sorted_hash_map_index_scan, index, fn, new.env())
+			else
+		if(missing(fn))
+			L<-.Call(sorted_hash_map_index_matches, index, data_list)
+			else
+			L<-.Call(sorted_hash_map_index_lapply, index, data_list, fn, new.env())
 		return(L)
 		}
 	stop("Unrecognized index of type ", index_type)
