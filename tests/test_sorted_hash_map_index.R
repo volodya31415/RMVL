@@ -11,6 +11,8 @@ mvl_write_sorted_hash_map_index(M3, list(M3$test_object[,"x", ref=TRUE]), "test_
 mvl_write_sorted_hash_map_index(M3, list(M3$test_object[,"y", ref=TRUE]), "test_object_sorted_hash_map_index_y")
 mvl_write_sorted_hash_map_index(M3, list(M3$test_object[,"s", ref=TRUE]), "test_object_sorted_hash_map_index_s")
 
+mvl_write_sorted_hash_map_index(M3, list(M3$test_object[,"y", ref=TRUE]), "test_object_sorted_hash_map_index_y_no_hash", do.hash=FALSE)
+
 mvl_close(M3)
 
 M3<-mvl_open("test2.mvl")
@@ -35,7 +37,7 @@ S1<-sum(df[df[,"s"]=="a", "y"])
 S2<-sum(unlist(mvl_index_lapply(M3["test_object_sorted_hash_map_index_s", ref=TRUE], list("a"), function(i, idx) {
 	return(sum(M3$test_object[idx, "y"]))
 	})))
-if(abs(S1-S2)>1e-5)cat("test2 failed: S1=", S1, "S2=", S2, "\n")
+if(abs(S1-S2)>1e-5)cat("test2s failed: S1=", S1, "S2=", S2, "\n")
 
 compare_vectors<-function(a0, b0, test_name="") {
 	a<-mvl2R(a0)
@@ -58,6 +60,9 @@ compare_vectors(df[L[[1]],"y"], df[L[[2]], "y"], "test3 y")
 
 L<-mvl_index_lapply(M3["test_object_sorted_hash_map_index_x"], list(df[2:30,"x"]))
 compare_vectors(df[1+L[[1]],"x"], df[L[[2]], "x"], "test3 x")
+
+L<-mvl_index_lapply(M3["test_object_sorted_hash_map_index_y_no_hash"], list(df[,"y"]))
+compare_vectors(df[L[[1]],"y"], df[L[[2]], "y"], "test3 y")
 
 mvl_close(M3)
 

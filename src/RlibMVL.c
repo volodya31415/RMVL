@@ -6657,6 +6657,11 @@ UNPROTECT(2);
 return(ans);
 }
 
+LIBMVL_OFFSET64 rmvl_int2hash(long long int x)
+{
+return(((LIBMVL_OFFSET64 *)&x)[0]);
+}
+
 SEXP write_sorted_hash_map_index(SEXP idx0, SEXP data_list, SEXP do_hash0)
 {
 int idx, data_idx;
@@ -6782,16 +6787,16 @@ if(do_hash) {
 		case REALSXP: {
 			double *pd=REAL(v0);
 			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
-				if(!isfinite(pd[i]) || pd[i]==NA_REAL || pd[i]<0.0)hash[i]=~0;
+				if(!isfinite(pd[i]) || pd[i]==NA_REAL)hash[i]=~0;
 					else
-					hash[i]=pd[i];
+					hash[i]=rmvl_int2hash(pd[i]);
 				}
 			break;
 			}
 		case INTSXP: {
 			int *pi=INTEGER(v0);
 			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
-				hash[i]=pi[i];
+				hash[i]=rmvl_int2hash(pi[i]);
 				}
 			break;
 			}
@@ -6807,20 +6812,27 @@ if(do_hash) {
 				case LIBMVL_VECTOR_INT32: {
 					int *pi=mvl_vector_data_int32(vec);
 					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
-						hash[i]=pi[i];
+						hash[i]=rmvl_int2hash(pi[i]);
 						}
 					break;
 					}
 				case LIBMVL_VECTOR_INT64: {
 					long long int *pi=mvl_vector_data_int64(vec);
 					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
-						hash[i]=pi[i];
+						hash[i]=rmvl_int2hash(pi[i]);
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_DOUBLE: {
+					double *pd=mvl_vector_data_double(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pd[i]);
 						}
 					break;
 					}
 				default:
 					free(hash);
-					error("Cannot MVL vector of type %d", mvl_vector_type(vec));
+					error("Cannot handle MVL vector of type %d", mvl_vector_type(vec));
 					return(R_NilValue);
 					break;
 				}
@@ -6941,17 +6953,89 @@ if(hash==NULL) {
 	return(R_NilValue);	
 	}
 
-for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
-
-for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-	if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+	
+	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+			UNPROTECT(1);
+			return(R_NilValue);
+			}
 		UNPROTECT(1);
-		return(R_NilValue);
+		}
+		
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+	} else {
+	if(xlength(data_list)!=1) {
+		free(hash);
+		error("Can only key on one vector when not using hash");
+		}
+
+	SEXP v0=PROTECT(VECTOR_ELT(data_list, 0));
+	switch(TYPEOF(v0)) {
+		case REALSXP: {
+			double *pd=REAL(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				if(!isfinite(pd[i]) || pd[i]==NA_REAL)hash[i]=~0;
+					else
+					hash[i]=rmvl_int2hash(pd[i]);
+				}
+			break;
+			}
+		case INTSXP: {
+			int *pi=INTEGER(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				hash[i]=rmvl_int2hash(pi[i]);
+				}
+			break;
+			}
+		case VECSXP: {
+			decode_mvl_object(v0, &data_idx, &data_offset);
+			LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
+			if(vec==NULL) {
+				free(hash);
+				error("Not an MVL object");
+				return(R_NilValue);
+				}
+			switch(mvl_vector_type(vec)) {
+				case LIBMVL_VECTOR_INT32: {
+					int *pi=mvl_vector_data_int32(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pi[i]);
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_INT64: {
+					long long int *pi=mvl_vector_data_int64(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pi[i]);
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_DOUBLE: {
+					double *pd=mvl_vector_data_double(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pd[i]);
+						}
+					break;
+					}
+				default:
+					free(hash);
+					error("Cannot handle MVL vector of type %d", mvl_vector_type(vec));
+					return(R_NilValue);
+					break;
+				}
+			break;
+			}
+		default:
+			free(hash);
+			UNPROTECT(1);
+			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			return(R_NilValue);
+			break;
 		}
 	UNPROTECT(1);
 	}
-	
-for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
 	
 ans=PROTECT(allocVector(VECSXP, Nv));	
 
@@ -7075,20 +7159,92 @@ if(hash==NULL) {
 	return(R_NilValue);	
 	}
 
-for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
-
-for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-	if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
-		mvl_free_sorted_hash_map(&shm);
-		free(hash);
+if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+	
+	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+			mvl_free_sorted_hash_map(&shm);
+			free(hash);
+			UNPROTECT(1);
+			return(R_NilValue);
+			}
 		UNPROTECT(1);
-		return(R_NilValue);
+		}
+		
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+	} else {
+	if(xlength(data_list)!=1) {
+		free(hash);
+		error("Can only key on one vector when not using hash");
+		}
+
+	SEXP v0=PROTECT(VECTOR_ELT(data_list, 0));
+	switch(TYPEOF(v0)) {
+		case REALSXP: {
+			double *pd=REAL(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				if(!isfinite(pd[i]) || pd[i]==NA_REAL)hash[i]=~0;
+					else
+					hash[i]=rmvl_int2hash(pd[i]);
+				}
+			break;
+			}
+		case INTSXP: {
+			int *pi=INTEGER(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				hash[i]=rmvl_int2hash(pi[i]);
+				}
+			break;
+			}
+		case VECSXP: {
+			decode_mvl_object(v0, &data_idx, &data_offset);
+			LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
+			if(vec==NULL) {
+				free(hash);
+				error("Not an MVL object");
+				return(R_NilValue);
+				}
+			switch(mvl_vector_type(vec)) {
+				case LIBMVL_VECTOR_INT32: {
+					int *pi=mvl_vector_data_int32(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pi[i]);
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_INT64: {
+					long long int *pi=mvl_vector_data_int64(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pi[i]);
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_DOUBLE: {
+					double *pd=mvl_vector_data_double(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=rmvl_int2hash(pd[i]);
+						}
+					break;
+					}
+				default:
+					free(hash);
+					error("Cannot handle MVL vector of type %d", mvl_vector_type(vec));
+					return(R_NilValue);
+					break;
+				}
+			break;
+			}
+		default:
+			free(hash);
+			UNPROTECT(1);
+			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			return(R_NilValue);
+			break;
 		}
 	UNPROTECT(1);
 	}
 	
-for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
-
 LIBMVL_OFFSET64 total_matches=0;
 LIBMVL_OFFSET64 check_mask=((1LLU<<shm.check_bits)-1);
 LIBMVL_OFFSET64 index_mask=((1LLU<<shm.index_bits)-1);
