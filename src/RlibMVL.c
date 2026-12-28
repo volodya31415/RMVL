@@ -1,3 +1,4 @@
+#include "R_ext/Arith.h"
 #include <stdio.h>
 #include <math.h>
 #ifndef __WIN32__
@@ -6650,6 +6651,235 @@ UNPROTECT(2);
 return(ans);
 }
 
+SEXP write_sorted_hash_map_index(SEXP idx0, SEXP data_list, SEXP do_hash0)
+{
+int idx, data_idx;
+LIBMVL_OFFSET64 data_offset;
+
+LIBMVL_OFFSET64 offset;
+double *doffset=(double *)&offset;
+
+LIBMVL_EXTENT_INDEX ei;
+
+SEXP ans, class;
+	
+if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
+	error("write_extent_index first argument must be a single integer");
+	return(R_NilValue);
+	}
+idx=INTEGER(idx0)[0];
+if(idx<0 || idx>=libraries_free) {
+	error("invalid MVL handle");
+	return(R_NilValue);
+	}
+if(libraries[idx].ctx==NULL) {
+	error("invalid MVL handle");
+	return(R_NilValue);
+	}
+if(libraries[idx].f==NULL) {
+	error("library not open for writing");
+	return(R_NilValue);
+	}
+if(mvl_get_error(libraries[idx].ctx)!=0) {
+	error("library has error status %d: %s", mvl_get_error(libraries[idx].ctx), mvl_strerror(libraries[idx].ctx));
+	return(R_NilValue);
+	}
+
+if(TYPEOF(data_list)!=VECSXP) {
+	error("compute_extent_index second argument must be a list of data to index");
+	return(R_NilValue);
+	}
+
+if(xlength(data_list)<1) {
+	error("No vectors to index");
+	return(R_NilValue);
+	}
+
+if(xlength(do_hash0)!=1) {
+	error("Invalid length=%lld of do_hash flag", xlength(do_hash0));
+	return(R_NilValue);	
+	}
+
+int do_hash=0;
+switch(TYPEOF(do_hash0)) {
+	case INTSXP:
+		do_hash=INTEGER_ELT(do_hash0, 0);
+		if(do_hash==NA_INTEGER) {
+			error("do_hash flag should not be NA");
+			return(R_NilValue);			
+			}
+		break;
+	case LGLSXP:
+		do_hash=LOGICAL_ELT(do_hash0, 0);
+		if(do_hash==NA_LOGICAL) {
+			error("do_hash flag should not be NA");
+			return(R_NilValue);			
+			}
+		break;
+
+	default:
+		error("Invalid type of do_hash flag");
+		return(R_NilValue);
+		break; /* Appease all static checkers */
+	}
+
+
+LIBMVL_OFFSET64 Nv=0;
+	
+switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
+	case REALSXP:
+	case INTSXP:
+	case STRSXP:
+		Nv=xlength(VECTOR_ELT(data_list, 0));
+		break;
+	case VECSXP:
+		decode_mvl_object(PROTECT(VECTOR_ELT(data_list, 0)), &data_idx, &data_offset);
+		UNPROTECT(1);
+		LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
+		if(vec==NULL) {
+			error("Not an MVL object");
+			return(R_NilValue);
+			}
+		Nv=mvl_vector_length(vec);
+		if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64)Nv--;
+		break;
+	default:
+		error("Cannot handle R vector of type %d", TYPEOF(VECTOR_ELT(data_list, 0)));
+		return(R_NilValue);
+		break;
+	}
+	
+
+LIBMVL_OFFSET64 *hash=calloc(Nv, sizeof(*hash));
+if(hash==NULL) {
+	error("Out of memory while allocating %llu items of size %lu", Nv, sizeof(*hash));
+	return(R_NilValue);	
+	}
+
+if(do_hash) {
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+	
+	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, ei.hash_map.vec_types[i], hash)) {
+			UNPROTECT(1);
+			return(R_NilValue);
+			}
+		UNPROTECT(1);
+		}
+		
+	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+	} else {
+	if(xlength(data_list)!=1) {
+		free(hash);
+		error("Can only key on one vector when not using hash");
+		}
+
+	SEXP v0=PROTECT(VECTOR_ELT(data_list, 0));
+	switch(TYPEOF(v0)) {
+		case REALSXP: {
+			double *pd=REAL(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				if(!isfinite(pd[i]) || pd[i]==NA_REAL || pd[i]<0.0)hash[i]=~0;
+					else
+					hash[i]=pd[i];
+				}
+			break;
+			}
+		case INTSXP: {
+			int *pi=INTEGER(v0);
+			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+				hash[i]=pi[i];
+				}
+			break;
+			}
+		case VECSXP: {
+			decode_mvl_object(v0, &data_idx, &data_offset);
+			LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
+			if(vec==NULL) {
+				free(hash);
+				error("Not an MVL object");
+				return(R_NilValue);
+				}
+			switch(mvl_vector_type(vec)) {
+				case LIBMVL_VECTOR_INT32: {
+					int *pi=mvl_vector_data_int32(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=pi[i];
+						}
+					break;
+					}
+				case LIBMVL_VECTOR_INT64: {
+					long long int *pi=mvl_vector_data_int64(vec);
+					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+						hash[i]=pi[i];
+						}
+					break;
+					}
+				default:
+					free(hash);
+					error("Cannot MVL vector of type %d", mvl_vector_type(vec));
+					return(R_NilValue);
+					break;
+				}
+			break;
+			}
+		default:
+			free(hash);
+			UNPROTECT(1);
+			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			return(R_NilValue);
+			break;
+		}
+	UNPROTECT(1);
+	}
+
+int index_bits=1;
+while((1LLU<<index_bits)<Nv)index_bits++;
+
+/* We pick key_bits to be just smaller than index_bits in order to save memory
+ * The expectation is that for sufficiently random index this will create stretches
+ *  of a few consecutive entries that will be loaded together in one memory transaction
+ *  and thus can be checked with minimal overhead.
+ */
+int key_bits=index_bits-1;
+if(key_bits<1)key_bits=1;
+
+int check_bits=64-key_bits;
+if(check_bits+index_bits>64)check_bits=64-index_bits;
+
+fprintf(stderr, "Computing sorted hash map with index_bits=%d key_bits=%d check_bits=%d N=%llu\n", index_bits, key_bits, check_bits, Nv);
+
+LIBMVL_SORTED_HASH_MAP *shm=mvl_compute_sort_hash_map_in_memory(Nv, hash, key_bits, check_bits);
+if(shm==NULL) {
+	free(hash);
+	error("Out of memory");
+	return(R_NilValue);	
+	}
+
+if(do_hash)shm->flags|=MVL_SORTED_HASH_MAP_FLAG_USING_HASH;
+
+fprintf(stderr, "Writing sorted hash map\n");
+
+offset=mvl_write_sorted_hash_map_index(libraries[idx].ctx, shm);
+
+fprintf(stderr, "line %d\n", __LINE__);
+
+mvl_free_sorted_hash_map(shm);
+
+fprintf(stderr, "line %d\n", __LINE__);
+free(hash);
+fprintf(stderr, "line %d\n", __LINE__);
+	
+ans=PROTECT(allocVector(REALSXP, 1));
+REAL(ans)[0]=*doffset;
+
+class=PROTECT(allocVector(STRSXP, 1));
+SET_STRING_ELT(class, 0, mkChar("MVL_OFFSET"));
+classgets(ans, class);
+UNPROTECT(2);
+
+return(ans);	
+}
 
 static const R_CMethodDef cMethods[] = {
 //    {"foo", (DL_FUNC) &foo, 4, foo_t},
@@ -6701,6 +6931,7 @@ static const R_CallMethodDef callMethods[] = {
   {"compute_repeats",  (DL_FUNC) &compute_repeats, 1},
   {"extent_index_lapply",  (DL_FUNC) &extent_index_lapply, 4},
   {"extent_index_scan",  (DL_FUNC) &extent_index_scan, 3},
+  {"write_sorted_hash_map_index",  (DL_FUNC) &write_sorted_hash_map_index, 3},
   {"get_status",  (DL_FUNC) &get_status, 0},
    {NULL, NULL, 0}
 };

@@ -1,4 +1,4 @@
-/* (c) Vladimir Dergachev 2019 */
+/* (c) Vladimir Dergachev 2019-2026 */
 
 #ifndef __LIBMVL_H__
 #define __LIBMVL_H__
@@ -352,6 +352,7 @@ typedef struct {
 #define LIBMVL_ERR_MVL_FILE_TOO_SHORT	-27
 #define LIBMVL_ERR_INVALID_START_STOP	-28
 #define LIBMVL_ERR_INDEX_OUT_OF_RANGE	-29
+#define LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX -30
 
 LIBMVL_CONTEXT *mvl_create_context(void);
 void mvl_free_context(LIBMVL_CONTEXT *ctx);
@@ -794,12 +795,14 @@ switch(mvl_vector_type(vec)) {
  * @param idx index into the entry
  * @return vector value converted into a double, or a NAN if anything went wrong.
  */
-static inline double mvl_named_list_get_double(LIBMVL_NAMED_LIST *L, const void *data, long tag_length, const char *tag, long idx)
+static inline double mvl_named_list_get_double(LIBMVL_NAMED_LIST *L, const void *data, LIBMVL_OFFSET64 data_size, long tag_length, const char *tag, long idx)
 {
 LIBMVL_VECTOR *vec;
 LIBMVL_OFFSET64 ofs;
 ofs=mvl_find_list_entry(L, tag_length, tag);
 if(ofs==0)return(NAN);
+
+if(mvl_validate_vector(ofs, data, data_size))return(NAN);
 
 vec=(LIBMVL_VECTOR *)&(((char *)data)[ofs]);
 return(mvl_as_double(vec, idx));
@@ -818,12 +821,14 @@ return(mvl_as_double(vec, idx));
  * @param def default value to return in case of errors
  * @return vector value converted into a double, or def if anything went wrong.
  */
-static inline double mvl_named_list_get_double_default(LIBMVL_NAMED_LIST *L, const void *data, long tag_length, const char *tag, long idx, double def)
+static inline double mvl_named_list_get_double_default(LIBMVL_NAMED_LIST *L, const void *data, LIBMVL_OFFSET64 data_size, long tag_length, const char *tag, long idx, double def)
 {
 LIBMVL_VECTOR *vec;
 LIBMVL_OFFSET64 ofs;
 ofs=mvl_find_list_entry(L, tag_length, tag);
 if(ofs==0)return(def);
+
+if(mvl_validate_vector(ofs, data, data_size))return(def);
 
 vec=(LIBMVL_VECTOR *)&(((char *)data)[ofs]);
 return(mvl_as_double_default(vec, idx, def));
@@ -841,12 +846,14 @@ return(mvl_as_double_default(vec, idx, def));
  * @param idx index into the entry
  * @return vector value, or LIBMVL_NULL_OFFSET if anything went wrong.
  */
-static inline LIBMVL_OFFSET64 mvl_named_list_get_offset(LIBMVL_NAMED_LIST *L, const void *data, long tag_length, const char *tag, long idx)
+static inline LIBMVL_OFFSET64 mvl_named_list_get_offset(LIBMVL_NAMED_LIST *L, const void *data, LIBMVL_OFFSET64 data_size, long tag_length, const char *tag, long idx)
 {
 LIBMVL_VECTOR *vec;
 LIBMVL_OFFSET64 ofs;
 ofs=mvl_find_list_entry(L, tag_length, tag);
 if(ofs==0)return(0);
+
+if(mvl_validate_vector(ofs, data, data_size))return(LIBMVL_NULL_OFFSET);
 
 vec=(LIBMVL_VECTOR *)&(((char *)data)[ofs]);
 return(mvl_as_offset(vec, idx));
@@ -1328,7 +1335,7 @@ void mvl_find_groups(LIBMVL_OFFSET64 indices_count, const LIBMVL_OFFSET64 *indic
  *  These are very convenient to describe vector stretches with some properties. Also see description of LIBMVL_PACKED_LIST64.
  */
 typedef struct {
-	LIBMVL_OFFSET64 size;   //!<  Space allocated for start and stop arrays
+	LIBMVL_OFFSET64 size;   //!<  Space allocated for start and stop array
 	LIBMVL_OFFSET64 count;  //!<  extent has count valid elements
 	LIBMVL_OFFSET64 *offset; //!<  First extent element
 	} LIBMVL_PARTITION;
@@ -1411,6 +1418,54 @@ while(idx<count) {
 }
 
 
+/*! @brief Flags describing SORTED_HASH_MAP state
+ *  @def MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT 
+ *   SORTED_HASH_MAP has the property that hash values passed from original set uniquely identify position. This implies that (check_bits+key_bits) of original hash values of original are distinct.
+ * @def MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT
+ *   SORTED_HASH_MAP has the property that hash values passed from original set uniquely identify hash value (which might be repeated)
+ * @def MVL_SORTED_HASH_MAP_FLAG_USING_HASH
+ *   SORTED_HASH_MAP was constructed by hashing provided key values, as opposed to passing raw 64-bit values
+ * @def MVL_SORTED_HASH_MAP_FLAG_OWN_SHM
+ *   SORTED_HASH_MAP owns structure, which will be freed by mvl_free_sorted_hash_map()
+ * @def MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP
+ *   SORTED_HASH_MAP member key_map owns allocated memory
+ * @def MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES
+ *   SORTED_HASH_MAP member indices owns allocated memory
+ */
+#define MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT	(1<<0)
+#define MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT	(1<<1)
+#define MVL_SORTED_HASH_MAP_FLAG_USING_HASH	(1<<2)
+
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_SHM	(1<<16)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP	(1<<17)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES	(1<<18)
+
+/*! @brief A different way to construct associative maps and find groupings. Uses only two arrays and works well for unique or almost unique keys.
+ *     Sorted has map uses (key_bits+check_bits) of hash values to identify entries. Thus two hash having these bits the same return identical results.
+ *     The flags contain two bits that tell whether (key_bits+check_bits) were sufficient to identify individual hashes passed during creation of the hash map,
+ *     and whether they were sufficient to identify the index of hash (i.e. position in the array).
+ *     In the latter case the map is bijective on the original set of hashes.
+ * 
+ *  This structure can either be allocated by mvl_allocate_sorted_hash_map() or constructed by the caller. In the latter case read comments describing size constraints. You can use flags to indicate that some arrays are not to be freed, such as when they point into memory mapped data.
+ */
+typedef struct {
+	LIBMVL_OFFSET64 indices_size; //!< allocated spaces for indices
+	LIBMVL_OFFSET64 indices_free; //!< number of indices
+	LIBMVL_OFFSET64 *indices; //!< array of indices and check bits. The indices form a permutation of 0:(indices_free-1)
+	LIBMVL_OFFSET64 *key_map; //!< has size 2^key_bits+1
+	int flags;               //!< flags describing SORTED_HASH_MAP state
+	unsigned char key_bits; //!< number of bits in hash keys - fewer bits mean more collisions, but also less memory used
+	unsigned char check_bits; //!< number of bits in hash check. These use free space in indices and must be smaller than 64-ceil(log(indices_free)/log(2))
+	unsigned char index_bits; //!< 2^index_bits is larger than indices_free
+	unsigned char reserved;
+	} LIBMVL_SORTED_HASH_MAP;
+
+LIBMVL_SORTED_HASH_MAP * mvl_compute_sort_hash_map_in_memory(LIBMVL_OFFSET64 count, LIBMVL_OFFSET64 *hash, unsigned char key_bits, unsigned char check_bits);
+void mvl_free_sorted_hash_map(LIBMVL_SORTED_HASH_MAP *shm);
+LIBMVL_OFFSET64 mvl_write_sorted_hash_map_index(LIBMVL_CONTEXT *ctx, LIBMVL_SORTED_HASH_MAP *shm);
+int mvl_load_sorted_hash_map_index(LIBMVL_CONTEXT *ctx, void *data, LIBMVL_OFFSET64 data_size, LIBMVL_OFFSET64 offset, LIBMVL_SORTED_HASH_MAP *shm);
+
+
 /*! @brief Vector statistics.
  * 
  *  This structure can be allocated on stack.
@@ -1431,8 +1486,9 @@ void mvl_normalize_vector(const LIBMVL_VECTOR *vec, const LIBMVL_VEC_STATS *stat
 /*! @brief Index types
  * 
  */
-#define MVL_EXTENT_INDEX	1
-#define MVL_SPATIAL_INDEX1	2
+#define MVL_EXTENT_INDEX		1
+#define MVL_SPATIAL_INDEX1		2
+#define MVL_SORTED_HASH_MAP_INDEX	3
 
 
 #ifdef __cplusplus

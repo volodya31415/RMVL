@@ -688,6 +688,47 @@ mvl_write_extent_index<-function(MVLHANDLE, L, name=NULL) {
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 	return(invisible(offset))
 	}
+
+#' Compute and write sorted hash map index
+#'
+#' This function computes a hash-based index that allows to find indices of rows which hashes match query values.
+#' While it can be applied to arbitrary data, it is particularly appropriate for constructing maps of unique or almost unique indices.
+#' If values of vector objects contain many consecutive repeats, mvl_write_extent_index() might be more appropriate.
+#'
+#' \code{mvl_write_sorted_hash_map_index()} creates the index in memory and then writes it out. The memory usage is proportional to the number of 
+#' rows. Sorting tables improves performance, but is not a requirement. Setting do.hash parameter to FALSE allows to construct
+#' index based on a single integer valued vector. This can improve performance when locality matters by using a custom or trivial hash function, but if the vector values are not sufficiently random the performance would be decreased.
+#'
+#' @param MVLHANDLE a handle to MVL file produced by mvl_open()
+#' @param L  list of vector like MVL_OBJECTs or R vectors
+#' @param name if specified add a named entry to MVL file directory
+#' @param do.hash if true hash in put values. If false use the single passed vector as hash.
+#' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
+#' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_write_extent_index}}, \code{\link{mvl_index_lapply}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_hash_vectors}}, \code{\link{mvl_get_groups}}
+#'  
+#' @examples
+#' \dontrun{
+#' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
+#' mvl_write_object(Mtmp, data.frame(x=runif(100), y=(1:100) %% 10), "df1")
+#' Mtmp<-mvl_remap(Mtmp)
+#' mvl_write_sorted_hash_map_index(Mtmp, list(Mtmp$df1[,"y",ref=TRUE]), "df1_sorted_hash_map_index_y")
+#' Mtmp<-mvl_remap(Mtmp)
+#' mvl_index_lapply(Mtmp["df1_sorted_hash_map_index_y", ref=TRUE], list(c(2, 3)),
+#'                                            function(i, idx) { return(list(i, idx))})
+#' # Example of full scan
+#' mvl_index_lapply(Mtmp["df1_sorted_hash_map_index_y", ref=TRUE], ,
+#'                                            function(i, idx) { return(list(i, idx))})
+#' }
+#' @export
+#'
+mvl_write_sorted_hash_map_index<-function(MVLHANDLE, L, name=NULL, do.hash=TRUE) {
+	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
+	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
+	offset<-.Call(write_sorted_hash_map_index, MVLHANDLE[["handle"]], L, do.hash)
+	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
+	return(invisible(offset))
+	}
+
 	
 #' Apply function to indices of rows with matching hashes
 #'

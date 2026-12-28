@@ -1,5 +1,5 @@
 
-/* (c) Vladimir Dergachev 2019-2021 */
+/* (c) Vladimir Dergachev 2019-2026 */
 
 /*!  @file
  *   @brief core libMVL functions
@@ -305,6 +305,8 @@ switch(ctx->error) {
 		return("A function has been passed invalid start and/or stop parameters");
 	case LIBMVL_ERR_INDEX_OUT_OF_RANGE:
 		return("A function has been passed invalid index that points outside of subscribed vector");
+	case LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX:
+		return("invalid sorted hash map index");
 	default:
 		return("unknown error");
 
@@ -3855,6 +3857,224 @@ ei->hash_map.vec_types=mvl_vector_data_int32(vec);
 mvl_free_named_list(L);
 
 if(ei->partition.count<1 || ei->partition.count!=ei->hash_map.hash_count+1 || ei->hash_map.hash_map_size<1)return(LIBMVL_ERR_INVALID_EXTENT_INDEX);
+
+return(0);
+}
+
+/*! @brief Compute sorted hash map using in-memory arrays. The hash values serve as a key and do not have to be unique.
+ *  The only the first key_bits+check_bits of hash values are used for identification, thus the performance is enhanced when these are computed by a hash function.
+ *
+ *  @param count number of hash values
+ *  @param hash  array of hash values
+ *  @return pointer to fully formed SORTED_HASH_MAP, or NULL on failure
+ */
+LIBMVL_SORTED_HASH_MAP * mvl_compute_sort_hash_map_in_memory(LIBMVL_OFFSET64 count, LIBMVL_OFFSET64 *hash, unsigned char key_bits, unsigned char check_bits)
+{
+LIBMVL_SORTED_HASH_MAP *shm;
+unsigned char count_bits;
+LIBMVL_VECTOR * keys_vector;
+LIBMVL_OFFSET64 *keys;
+
+if(key_bits>63 || check_bits>63 || key_bits+check_bits>64)return(NULL);
+
+for(count_bits=0;count_bits<64;count_bits++) {
+	if((1LLU<<count_bits)>count)break;
+	}
+
+if(count_bits+check_bits>64)return(NULL);
+
+
+shm=do_malloc(1, sizeof(*shm));
+memset(shm, 0, sizeof(*shm));
+
+shm->key_bits=key_bits;
+shm->check_bits=check_bits;
+shm->index_bits=count_bits;
+shm->indices_size=count;
+shm->indices_free=count;
+shm->key_map=malloc((1+(1LLU<<key_bits))*sizeof(*shm->key_map));
+shm->indices=malloc(count*sizeof(*shm->indices));
+keys_vector=(LIBMVL_VECTOR *)malloc(count*sizeof(*keys)+sizeof(LIBMVL_VECTOR_HEADER));
+
+
+if(shm->key_map==NULL || shm->indices==NULL || keys_vector==NULL) {
+	//fprintf(stderr, "key_map=%p indices=%p keys_vector=%p\n", shm->key_map, shm->indices, keys_vector);
+	free(shm->key_map);
+	free(shm->indices);
+	free(shm);
+	free(keys_vector);
+	return(NULL);
+	}
+
+memset(keys_vector, 0, sizeof(LIBMVL_VECTOR_HEADER));
+keys_vector->header.type=LIBMVL_VECTOR_OFFSET64;
+keys_vector->header.length=count;
+keys=mvl_vector_data_offset(keys_vector);
+
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+for(LIBMVL_OFFSET64 i=0;i<count;i++) {
+	shm->indices[i]=i;
+	keys[i]=hash[i] & ((1LLU<<key_bits)-1);
+	}
+
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+if(mvl_sort_indices(count, shm->indices, 1, &keys_vector, (void **)&keys_vector, LIBMVL_SORT_LEXICOGRAPHIC)) {
+	free(shm->key_map);
+	free(shm->indices);
+	free(shm);
+	free(keys_vector);
+	return(NULL);	
+	}
+
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+for(LIBMVL_OFFSET64 i=0;i<count;i++) {
+	LIBMVL_OFFSET64 k=shm->indices[i];
+	shm->indices[i]= ((((hash[k])>>key_bits) & ((1LLU<<check_bits)-1))<<count_bits);
+	}
+
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+shm->key_map[0]=0;
+LIBMVL_OFFSET64 prev_key=0;
+for(LIBMVL_OFFSET64 i=0;i<count;i++) {
+	if(keys[i]==prev_key)continue;
+
+	for(LIBMVL_OFFSET64 j=prev_key+1;j<keys[i];j++)shm->key_map[j]=shm->key_map[prev_key];
+	prev_key=keys[i];
+	shm->key_map[prev_key]=i;
+	}
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+for(LIBMVL_OFFSET64 j=prev_key+1;j<(1+(1<<key_bits));j++)shm->key_map[j]=count;
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+shm->flags|=MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT
+	| MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT
+	| MVL_SORTED_HASH_MAP_FLAG_OWN_SHM
+	| MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP 
+	| MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES;
+
+LIBMVL_OFFSET64 check_mask=((1LLU<<check_bits)-1);
+LIBMVL_OFFSET64 index_mask=((1LLU<<count_bits)-1);
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+for(LIBMVL_OFFSET64 i=0;i<count;i++) {
+	LIBMVL_OFFSET64 key=hash[i] & ((1LLU<<key_bits)-1);
+	LIBMVL_OFFSET64 check=((hash[i])>>key_bits) & check_mask;
+	for(LIBMVL_OFFSET64 j=shm->key_map[key]; j<shm->key_map[key+1];j++) {
+		LIBMVL_OFFSET64 idx0=shm->indices[j];
+		if(((idx0>>count_bits) & check_mask)!=check)continue;
+		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
+		if(idx1!=i) shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT;
+		if(hash[idx1]!=hash[i]) shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT;		
+		}
+	}
+fprintf(stderr, "line2 %d\n", __LINE__);
+
+free(keys_vector);
+return(shm);
+}
+
+
+/*! @brief Free resources of SORTED_HASH_MAP that were allocated by libMVL
+ *  @param shm a pointer to SORTED_HASH_MAP
+ */
+void mvl_free_sorted_hash_map(LIBMVL_SORTED_HASH_MAP *shm)
+{
+if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES)free(shm->indices);
+if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP)free(shm->key_map);
+if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_SHM)free(shm);
+}
+
+/*! @brief Write sorted hash map index to MVL file
+ *
+ */
+LIBMVL_OFFSET64 mvl_write_sorted_hash_map_index(LIBMVL_CONTEXT *ctx, LIBMVL_SORTED_HASH_MAP *shm)
+{
+LIBMVL_NAMED_LIST *L;
+LIBMVL_OFFSET64 offset;
+L=mvl_create_named_list(7);
+
+if(L==NULL)return(LIBMVL_NULL_OFFSET);
+
+mvl_add_list_entry(L, -1, "index_type", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, MVL_SORTED_HASH_MAP_INDEX));
+
+mvl_add_list_entry(L, -1, "indices", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, shm->indices_free, shm->indices, LIBMVL_NO_METADATA));
+mvl_add_list_entry(L, -1, "key_map", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, (1LLU<<shm->key_bits)+1, shm->key_map, LIBMVL_NO_METADATA));
+mvl_add_list_entry(L, -1, "flags", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->flags & 0xffff));
+mvl_add_list_entry(L, -1, "key_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->key_bits));
+mvl_add_list_entry(L, -1, "check_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->check_bits));
+mvl_add_list_entry(L, -1, "index_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->index_bits));
+offset=mvl_write_named_list2(ctx, L, "MVL_INDEX");
+mvl_free_named_list(L);
+return(offset);
+}
+
+/*!  @brief Load sorted hash map index from memory mapped MVL file
+ */
+int mvl_load_sorted_hash_map_index(LIBMVL_CONTEXT *ctx, void *data, LIBMVL_OFFSET64 data_size, LIBMVL_OFFSET64 offset, LIBMVL_SORTED_HASH_MAP *shm)
+{
+LIBMVL_NAMED_LIST *L;
+LIBMVL_VECTOR *vec;
+
+L=mvl_read_named_list(ctx, data, data_size, offset);
+
+int flag=shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_SHM;
+shm->flags &= ~flag;
+mvl_free_sorted_hash_map(shm);
+memset(shm, 0, sizeof(*shm));
+shm->flags=flag;
+
+if(L==NULL) {
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
+
+int type=mvl_named_list_get_double(L, data, data_size, -1, "index_type", 0);
+if(type!=MVL_SORTED_HASH_MAP_INDEX) {
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);	
+	}
+
+flag=mvl_named_list_get_double(L, data, data_size, -1, "flags", 0);
+shm->flags|=flag;
+
+shm->key_bits=mvl_named_list_get_double(L, data, data_size, -1, "key_bits", 0);
+shm->check_bits=mvl_named_list_get_double(L, data, data_size, -1, "check_bits", 0);
+shm->index_bits=mvl_named_list_get_double(L, data, data_size, -1, "index_bits", 0);
+
+if(shm->key_bits>63 || shm->check_bits>63 || shm->key_bits+shm->check_bits>64 || shm->index_bits+shm->check_bits>64) {
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);	
+	}
+
+vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "indices"));
+if(vec==NULL) {
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
+
+shm->indices_free=mvl_vector_length(vec);
+shm->indices_size=0;
+shm->indices=mvl_vector_data_offset(vec);
+
+if(shm->indices_free>(1LLU<<shm->index_bits)){
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
+
+vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "key_map"));
+if(vec==NULL) {
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
+shm->key_map=mvl_vector_data_offset(vec);
+if(mvl_vector_length(vec)!=(1LLU<<shm->key_bits)+1) {
+	mvl_free_named_list(L);
+	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
 
 return(0);
 }
