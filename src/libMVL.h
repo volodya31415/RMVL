@@ -1439,6 +1439,7 @@ while(idx<count) {
 #define MVL_SORTED_HASH_MAP_FLAG_OWN_SHM	(1<<16)
 #define MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP	(1<<17)
 #define MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES	(1<<18)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_VEC_TYPES	(1<<19)
 
 /*! @brief A different way to construct associative maps and find groupings. Uses only two arrays and works well for unique or almost unique keys.
  *     Sorted has map uses (key_bits+check_bits) of hash values to identify entries. Thus two hash having these bits the same return identical results.
@@ -1453,7 +1454,9 @@ typedef struct {
 	LIBMVL_OFFSET64 indices_free; //!< number of indices
 	LIBMVL_OFFSET64 *indices; //!< array of indices and check bits. The indices form a permutation of 0:(indices_free-1)
 	LIBMVL_OFFSET64 *key_map; //!< has size 2^key_bits+1
-	int flags;               //!< flags describing SORTED_HASH_MAP state
+	LIBMVL_OFFSET64 vec_count;  //!< Number of vectors used to produce hashes
+	int *vec_types; 	   //!< Types of vectors used to produce hashes
+	int flags;                //!< flags describing SORTED_HASH_MAP state
 	unsigned char key_bits; //!< number of bits in hash keys - fewer bits mean more collisions, but also less memory used
 	unsigned char check_bits; //!< number of bits in hash check. These use free space in indices and must be smaller than 64-ceil(log(indices_free)/log(2))
 	unsigned char index_bits; //!< 2^index_bits is larger than indices_free

@@ -6756,7 +6756,12 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 		return(R_NilValue);
 		break;
 	}
-	
+
+int *vec_types=calloc(xlength(data_list), sizeof(*vec_types));
+if(vec_types==NULL) {
+	error("Out of memory");
+	return(R_NilValue);	
+	}
 
 LIBMVL_OFFSET64 *hash=calloc(Nv, sizeof(*hash));
 if(hash==NULL) {
@@ -6768,9 +6773,39 @@ if(do_hash) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+		SEXP v0=PROTECT(VECTOR_ELT(data_list, i));
+		if(hash_vector_range(v0, 0, Nv, -1, hash)) {
 			UNPROTECT(1);
 			return(R_NilValue);
+			}
+		switch(TYPEOF(v0)) {
+			case REALSXP:
+				vec_types[i]=LIBMVL_VECTOR_DOUBLE;
+				break;
+			case INTSXP:
+				vec_types[i]=LIBMVL_VECTOR_INT64;
+				break;
+			case STRSXP:
+				vec_types[i]=LIBMVL_PACKED_LIST64;
+				break;
+			case VECSXP:
+				decode_mvl_object(v0, &data_idx, &data_offset);
+				UNPROTECT(1);
+				LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
+				if(vec==NULL) {
+					free(hash);
+					free(vec_types);
+					error("Not an MVL object");
+					return(R_NilValue);
+					}
+				vec_types[i]=mvl_vector_type(vec);
+				break;
+			default:
+				free(hash);
+				free(vec_types);
+				error("Cannot handle R vector of type %d", v0);
+				return(R_NilValue);
+				break;			
 			}
 		UNPROTECT(1);
 		}
@@ -6779,6 +6814,7 @@ if(do_hash) {
 	} else {
 	if(xlength(data_list)!=1) {
 		free(hash);
+		free(vec_types);
 		error("Can only key on one vector when not using hash");
 		}
 
@@ -6791,6 +6827,7 @@ if(do_hash) {
 					else
 					hash[i]=rmvl_int2hash(pd[i]);
 				}
+			vec_types[0]=LIBMVL_VECTOR_INT64;
 			break;
 			}
 		case INTSXP: {
@@ -6798,6 +6835,7 @@ if(do_hash) {
 			for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 				hash[i]=rmvl_int2hash(pi[i]);
 				}
+			vec_types[0]=LIBMVL_VECTOR_INT64;
 			break;
 			}
 		case VECSXP: {
@@ -6805,6 +6843,7 @@ if(do_hash) {
 			LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
 			if(vec==NULL) {
 				free(hash);
+				free(vec_types);
 				error("Not an MVL object");
 				return(R_NilValue);
 				}
@@ -6814,6 +6853,7 @@ if(do_hash) {
 					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 						hash[i]=rmvl_int2hash(pi[i]);
 						}
+					vec_types[0]=LIBMVL_VECTOR_INT64;
 					break;
 					}
 				case LIBMVL_VECTOR_INT64: {
@@ -6821,6 +6861,7 @@ if(do_hash) {
 					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 						hash[i]=rmvl_int2hash(pi[i]);
 						}
+					vec_types[0]=LIBMVL_VECTOR_INT64;
 					break;
 					}
 				case LIBMVL_VECTOR_DOUBLE: {
@@ -6828,10 +6869,12 @@ if(do_hash) {
 					for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 						hash[i]=rmvl_int2hash(pd[i]);
 						}
+					vec_types[0]=LIBMVL_VECTOR_INT64;
 					break;
 					}
 				default:
 					free(hash);
+					free(vec_types);
 					error("Cannot handle MVL vector of type %d", mvl_vector_type(vec));
 					return(R_NilValue);
 					break;
@@ -6840,6 +6883,7 @@ if(do_hash) {
 			}
 		default:
 			free(hash);
+			free(vec_types);
 			UNPROTECT(1);
 			error("Cannot handle R vector of type %d", TYPEOF(v0));
 			return(R_NilValue);
@@ -6872,6 +6916,8 @@ if(shm==NULL) {
 	}
 
 if(do_hash)shm->flags|=MVL_SORTED_HASH_MAP_FLAG_USING_HASH;
+shm->vec_count=xlength(data_list);
+shm->vec_types=vec_types;
 
 //fprintf(stderr, "Writing sorted hash map\n");
 
@@ -6879,6 +6925,7 @@ offset=mvl_write_sorted_hash_map_index(libraries[idx].ctx, shm);
 
 mvl_free_sorted_hash_map(shm);
 free(hash);
+free(vec_types);
 	
 ans=PROTECT(allocVector(REALSXP, 1));
 REAL(ans)[0]=*doffset;
@@ -6957,7 +7004,10 @@ if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+		int expected_type=-1;
+		if(i<shm.vec_count && shm.vec_types!=NULL)expected_type=shm.vec_types[i];
+		
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, expected_type, hash)) {
 			UNPROTECT(1);
 			return(R_NilValue);
 			}
@@ -7163,7 +7213,10 @@ if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, -1, hash)) {
+		int expected_type=-1;
+		if(i<shm.vec_count && shm.vec_types!=NULL)expected_type=shm.vec_types[i];
+		
+		if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, expected_type, hash)) {
 			mvl_free_sorted_hash_map(&shm);
 			free(hash);
 			UNPROTECT(1);

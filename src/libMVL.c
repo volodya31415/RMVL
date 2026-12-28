@@ -3979,6 +3979,7 @@ void mvl_free_sorted_hash_map(LIBMVL_SORTED_HASH_MAP *shm)
 {
 if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES)free(shm->indices);
 if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP)free(shm->key_map);
+if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_VEC_TYPES)free(shm->vec_types);
 if(shm->flags & MVL_SORTED_HASH_MAP_FLAG_OWN_SHM)free(shm);
 }
 
@@ -4001,6 +4002,11 @@ mvl_add_list_entry(L, -1, "flags", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->flags
 mvl_add_list_entry(L, -1, "key_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->key_bits));
 mvl_add_list_entry(L, -1, "check_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->check_bits));
 mvl_add_list_entry(L, -1, "index_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->index_bits));
+
+if(shm->vec_types!=NULL) {
+	mvl_add_list_entry(L, -1, "vec_types", mvl_write_vector(ctx, LIBMVL_VECTOR_INT32, shm->vec_count, shm->vec_types, LIBMVL_NO_METADATA));	
+	}
+
 offset=mvl_write_named_list2(ctx, L, "MVL_INDEX");
 mvl_free_named_list(L);
 return(offset);
@@ -4044,7 +4050,7 @@ if(shm->key_bits>63 || shm->check_bits>63 || shm->key_bits+shm->check_bits>64 ||
 	}
 
 vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "indices"));
-if(vec==NULL) {
+if(vec==NULL || mvl_vector_type(vec)!=LIBMVL_VECTOR_OFFSET64) {
 	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
 	}
@@ -4059,7 +4065,7 @@ if(shm->indices_free>(1LLU<<shm->index_bits)){
 	}
 
 vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "key_map"));
-if(vec==NULL) {
+if(vec==NULL || mvl_vector_type(vec)!=LIBMVL_VECTOR_OFFSET64) {
 	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
 	}
@@ -4067,6 +4073,12 @@ shm->key_map=mvl_vector_data_offset(vec);
 if(mvl_vector_length(vec)!=(1LLU<<shm->key_bits)+1) {
 	mvl_free_named_list(L);
 	return(LIBMVL_ERR_INVALID_SORTED_HASH_MAP_INDEX);
+	}
+
+vec=mvl_validated_vector_from_offset(data, data_size, mvl_find_list_entry(L, -1, "vec_types"));
+if(vec!=NULL && mvl_vector_type(vec)==LIBMVL_VECTOR_INT32) {
+	shm->vec_types=mvl_vector_data_int32(vec);
+	shm->vec_count=mvl_vector_nentries(vec);
 	}
 
 return(0);
