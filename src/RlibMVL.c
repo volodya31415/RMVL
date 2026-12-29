@@ -2589,7 +2589,7 @@ return(R_NilValue);
 
 SEXP fused_write_vector(SEXP idx0, SEXP type0, SEXP data_list, SEXP metadata_offset)
 {
-long i, j, k, m;
+LIBMVL_OFFSET64 i, j, k;
 int idx, data_idx, type;
 double dmoffset;
 LIBMVL_OFFSET64 *moffset=(LIBMVL_OFFSET64 *)&dmoffset;
