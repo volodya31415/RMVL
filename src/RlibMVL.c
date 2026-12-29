@@ -6475,7 +6475,7 @@ mvl_find_repeats(&el, xlength(data_list), vectors, vec_data, vec_data_length);
 ans=PROTECT(allocVector(REALSXP, el.count+1));
 dans=REAL(ans);
 
-for(LIBMVL_OFFSET64 i=0;i<el.count;i++) dans[i]=el.offset[i]+1;
+for(LIBMVL_OFFSET64 i=0;i<=el.count;i++) dans[i]=el.offset[i]+1;
 
 mvl_free_partition_arrays(&el);
 free(vec_data);

@@ -634,15 +634,15 @@ mvl_group<-function(L, indices=NULL) {
 #'
 mvl_group_lapply<-function(G, fn) {
 	L<-.Call(group_lapply, mvl2R(G$stretch_index), mvl2R(G$index), fn, new.env())
-	return(L) 
+	return(L)
 	}
 
-#' Find stretches of repeated rows among vectors 
+#' Find stretches of repeated rows among vectors
 #'
 #' This function is passed a list of vector like MVL_OBJECTs which are considered as columns in a table.
 #' It returns a vector V starting with 1 and ending with number of rows plus 1, so that stretches of repeated rows can be found as V[i]:V[i+1]
 #'
-#' @param L  list of vector like MVL_OBJECTs 
+#' @param L  list of vector like MVL_OBJECTs
 #' @return partition describing repeated rows
 #'
 #' @export
@@ -804,7 +804,7 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 
 	if(mvl_inherits(x, "data.frame")) {
 		if(is.null(only.columns)) {
-			j<-1:(dim(x)[2])
+			j<-seq_along(x)
 			} else {
 			if(is.integer(only.columns) || is.numeric(only.columns)) {
 				j<-only.columns
@@ -830,7 +830,7 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 			else
 			nrows<-mvl_xlength(indices)
 		
-		metadata.offset<-mvl_write_object_metadata(MVLHANDLE, NULL, class.override="data.frame", names.override=names(x)[j], dim.override=c(nrows, dim(x)[2]))
+		metadata.offset<-mvl_write_object_metadata(MVLHANDLE, NULL, class.override="data.frame", names.override=names(x)[j], dim.override=c(nrows, length(j)))
 		
 		offset<-mvl_write_vector(MVLHANDLE, L, metadata.offset)
 		if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
@@ -864,7 +864,7 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 #' @param name if specified add a named entry to MVL file directory
 #' @param by  list of columns to use as key
 #' @param by.x  list of columns to use as key for \code{df1}
-#' @param by.y  list of columns to use as key for \code{df1}
+#' @param by.y  list of columns to use as key for \code{df2}
 #' @param suffixes  rename columns with identical names using these suffixes
 #' @param only.columns.x only copy these columns from df1
 #' @param only.columns.y only copy these columns from df2
@@ -1060,7 +1060,7 @@ mvl_class<-function(x) {
 #' @param x  any object
 #' @param clstr classes to match against
 #' @param which when TRUE return a boolean array indicating of which classes named in \code{clstr} are inherited by x. When FALSE return a single boolean indicating inheritance of any class named in \code{clstr}.
-#' @return character string giving object class
+#' @return TRUE if object inherits
 #'
 #' @export
 #'
@@ -1187,7 +1187,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		kd<-length(dims[[1]])
 		if(kd>1) {
 			if(any(cl %in% c("data.frame"))) idx<-2:kd
-				else idx<-1:(kd-1)
+				else idx<-seq_len(kd-1)
 			for(i in 2:length(L)) {
 				if(any(dims[[i]][idx]!=dims[[1]][idx]))stop("Cannot concatenate: inconsistent dimensions for objects 1 and ", i, ": ", paste(dims[[1]], collapse=","), " ", paste(dims[[i]], collapse=","))
 				}
@@ -1199,7 +1199,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		dims_new<-dim(L[[1]])
 		if(!is.null(dims_new)) {
 			if(length(dims_new)>1) {
-				dims_new<-c(dims_new[1:(length(dims_new)-1)], sum(unlist(lapply(dims, function(x){return(x[[length(dims_new)]])}))))
+				dims_new<-c(dims_new[seq_len(length(dims_new)-1)], sum(unlist(lapply(dims, function(x){return(x[[length(dims_new)]])}))))
 				} else {
 				dims_new<-sum(unlist(dims))
 				}
@@ -1249,7 +1249,7 @@ mvl_flatten_string<-function(v) {
 mvl_read_metadata<-function(MVLHANDLE, metadata_offset, recurse=FALSE) {
 	metadata<-mvl_read_object(MVLHANDLE, metadata_offset, recurse=recurse)
 	if(!is.null(metadata)) {
-		n<-metadata[1:(length(metadata)/2)]
+		n<-metadata[seq_len(length(metadata)/2)]
 		metadata<-metadata[(length(metadata)/2+1):length(metadata)]
 		names(metadata)<-unlist(n)
 		}
@@ -1403,7 +1403,7 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 		rn<-metadata[["rownames"]]
 		if(!is.null(rn) && !inherits(rn, "MVL_OBJECT"))rownames(vec)<-mvl_flatten_string(metadata[["rownames"]])
 			else
-		if(!is.null(cl) && any(cl=="data.frame"))rownames(vec)<-1:(metadata[["dim"]][1])
+		if(!is.null(cl) && any(cl=="data.frame"))rownames(vec)<-seq_len(metadata[["dim"]][1])
 		}
 	return(vec)
 	}
@@ -1522,7 +1522,7 @@ print.MVL<-function(x, ...) {
 	if(length(x2[["directory"]])< MVL_SMALL_LENGTH)
 		cat("MVL(handle ", x2[["handle"]], " directory with ", length(x2[["directory"]]), " entries, [c(\"", paste0(names(x2[["directory"]]), collapse="\", \""), "\")])\n", sep="")
 		else
-		cat("MVL(handle ", x2[["handle"]], " directory with ", length(x2[["directory"]]), " entries, [c(\"", paste0(names(x2[["directory"]])[1:MVL_SMALL_LENGTH], collapse="\", \""), "\")])\n", sep="")
+		cat("MVL(handle ", x2[["handle"]], " directory with ", length(x2[["directory"]]), " entries, [c(\"", paste0(names(x2[["directory"]])[seq_len(MVL_SMALL_LENGTH)], collapse="\", \""), "\")])\n", sep="")
 	invisible(x)
 	}
 
@@ -1572,7 +1572,7 @@ print.MVL_OBJECT<-function(x, ..., small_length=10) {
 		if(length(nm)<= small_length) 
 			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), " [,c(\"", paste0(nm, collapse="\", \""), "\")] )\n", sep="")
 			else
-			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), " [,c(\"", paste0(nm[1:small_length], collapse="\", \""), "\", ...)] )\n", sep="")
+			cat("MVL_OBJECT(", mvl_type_name(obj[["type"]]), " ", paste0(object_class, collapse=","), " ", paste0(od, collapse="x"), " [,c(\"", paste0(nm[seq_len(small_length)], collapse="\", \""), "\", ...)] )\n", sep="")
 		} else
 	if(any(object_class=="MVL_INDEX")) {
 		print.MVL_INDEX(x, ...)
@@ -1713,7 +1713,7 @@ mvl2R<-function(obj, raw=FALSE) {
 				}
 			d<-obj2[["metadata"]][["dim"]]
 			if(is.null(d))d<-length(obj)
-			i<-1:(d[1])
+			i<-seq_len(d[1])
 			}
 		if(is.logical(i)) {
 			i<-which(i)
@@ -1749,7 +1749,7 @@ mvl2R<-function(obj, raw=FALSE) {
 		
 		if(missing(i)) {
 			d<-od[1]
-			idx<-1:(od[1])
+			idx<-seq_len(od[1])
 			} else {
 			if(is.logical(i))i<-which(i)
 			d<-length(i)
@@ -1760,20 +1760,18 @@ mvl2R<-function(obj, raw=FALSE) {
 		
 		if(...length()+1!=length(od))stop("Array dimension is ", length(od), " but ", ...length()+1, " indices given")
 		
-		if(...length()>0) {
-			for(j in 1:...length()) {
-				ii<-NULL
-				try({ii<-...elt(j)}, silent=TRUE)
-				if(is.null(ii)) {
-					d<-c(d, od[j+1])
-					ii<-1:od[j+1]
-					} else {
-					if(is.logical(ii))ii<-which(ii)
-					d<-c(d, length(ii))
-					}
-				mult<-mult*od[j]
-				idx<-outer(idx, (ii-1)*mult, FUN="+")
+		for(j in seq_len(...length())) {
+			ii<-NULL
+			try({ii<-...elt(j)}, silent=TRUE)
+			if(is.null(ii)) {
+				d<-c(d, od[j+1])
+				ii<-seq_len(od[j+1])
+				} else {
+				if(is.logical(ii))ii<-which(ii)
+				d<-c(d, length(ii))
 				}
+			mult<-mult*od[j]
+			idx<-outer(idx, (ii-1)*mult, FUN="+")
 			}
 		if(raw)
 			vec<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], idx+1)[[1]]
@@ -1979,7 +1977,7 @@ print.MVL_INDEX<-function(x, ...) {
 #' Indices marked with flag POSITION_EXACT do not need this check.
 #'
 #' @param index  MVL_OBJECT computed by \code{mvl_write_spatial_index1} or \code{mvl_write_extent_index}
-#' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.frame. 
+#' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.frame.
 #' 	             When this parameter is missing some indices support scanning through groups of the entire index.
 #' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices.
 #'                   When this parameter is missing some indices support returning a list of three columns describing matches in the same manner as \code{mvl_find_matches}
@@ -2014,7 +2012,12 @@ mvl_index_lapply<-function(index, data_list, fn) {
 		return(L)
 		} else
 	if(index_type==2) {
-		if(missing(data_list))stop("Spatial index1 does not support full index scan")
+		if(missing(data_list))
+			stop("Spatial index1 does not support full index scan")
+			else
+		if(missing(fn))
+			stop("Spatial index1 does not support returning matches")
+			else
 		L<-.Call(neighbors_lapply, index, data_list, fn, new.env())
 		return(L)
 		} else
