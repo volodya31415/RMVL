@@ -6091,8 +6091,12 @@ pd=REAL(obj);
 for(i=0;i<key_last[N0-1];i++) pd[i]=match_indices[i]+1;
 
 SET_VECTOR_ELT(ans, 2, obj);
-UNPROTECT(1);
-UNPROTECT(1);
+
+SEXP names = PROTECT(Rf_allocVector(STRSXP, 3));
+SET_STRING_ELT(names, 0, Rf_mkChar("index0"));
+SET_STRING_ELT(names, 1, Rf_mkChar("index1"));
+SET_STRING_ELT(names, 2, Rf_mkChar("stretches"));
+Rf_setAttrib(ans, R_NamesSymbol, names);
 
 free(vec_data0);
 free(vectors0);
@@ -6105,6 +6109,8 @@ free(v_idx1);
 free(key_last);
 free(key_match_indices);
 free(match_indices);
+
+UNPROTECT(3);
 return(ans);
 }
 
@@ -6597,6 +6603,162 @@ mvl_free_extent_list_arrays(&el);
 free(hash);
 
 UNPROTECT(2);
+return(ans);
+}
+
+SEXP extent_index_matches(SEXP extent_index0, SEXP data_list)
+{
+LIBMVL_OFFSET64 data_offset, index_offset, Nv, indices_free, *hash, k;
+int data_idx, index_idx, err;
+LIBMVL_VECTOR *vec;
+SEXP ans, sa, tmp;
+double *pd;
+LIBMVL_EXTENT_INDEX ei;
+LIBMVL_EXTENT_LIST el;
+
+if(TYPEOF(data_list)!=VECSXP) {
+	error("Second argument should be a list (or data frame) of vectors to query");
+	return(R_NilValue);
+	}
+	
+decode_mvl_object(extent_index0, &index_idx, &index_offset);
+
+if(index_idx<0) {
+	error("extent index is not an MVL OBJECT");
+	return(R_NilValue);
+	}
+
+mvl_init_extent_index(&ei);
+
+if((err=mvl_load_extent_index(libraries[index_idx].ctx, MVL_CONTEXT_DATA(libraries[index_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[index_idx].ctx), index_offset, &ei))!=0) {
+	error("Error accessing extent index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
+	return(R_NilValue);
+	}
+
+if(xlength(data_list)!=ei.hash_map.vec_count) {
+	mvl_free_extent_index_arrays(&ei);
+	error("Number of vectors (columns) does not match - original index used %lld vectors", ei.hash_map.vec_count);
+	return(R_NilValue);
+	}
+	
+switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
+	case REALSXP:
+	case INTSXP:
+	case STRSXP:
+		Nv=xlength(VECTOR_ELT(data_list, 0));
+		break;
+	case VECSXP:
+		decode_mvl_object(PROTECT(VECTOR_ELT(data_list, 0)), &data_idx, &data_offset);
+		UNPROTECT(1);
+		vec=get_mvl_vector(data_idx, data_offset);
+		if(vec==NULL) {
+			mvl_free_extent_list_arrays(&el);
+			error("Not an MVL object");
+			return(R_NilValue);
+			}
+		Nv=mvl_vector_length(vec);
+		if(mvl_vector_type(vec)==LIBMVL_PACKED_LIST64)Nv--;
+		break;
+	default:
+		mvl_free_extent_index_arrays(&ei);
+		error("Cannot handle R vector of type %d", TYPEOF(VECTOR_ELT(data_list, 0)));
+		return(R_NilValue);
+		break;
+	}
+	
+
+hash=calloc(Nv, sizeof(*hash));
+
+if(hash==NULL) {
+	mvl_free_extent_index_arrays(&ei);
+	error("Out of memory");
+	return(R_NilValue);	
+	}
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
+
+for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+	if(hash_vector_range(PROTECT(VECTOR_ELT(data_list, i)), 0, Nv, ei.hash_map.vec_types[i], hash)) {
+		UNPROTECT(1);
+		return(R_NilValue);
+		}
+	UNPROTECT(1);
+	}
+	
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=mvl_randomize_bits64(hash[i]);
+
+LIBMVL_OFFSET64 total_matches=0;
+mvl_init_extent_list(&el);
+
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	mvl_empty_extent_list(&el);
+	mvl_get_extents(&ei, hash[i], &el);
+	
+	indices_free=0;
+	
+	for(LIBMVL_OFFSET64 j=0;j<el.count;j++)indices_free+=el.stop[j]-el.start[j];
+
+	if(indices_free<1)indices_free=1; /* Reserve slot for NA */
+	
+	total_matches+=indices_free;
+	}
+
+ans=PROTECT(allocVector(VECSXP, 3));	
+SEXP query_index=PROTECT(allocVector(REALSXP, total_matches));
+SEXP match_index=PROTECT(allocVector(REALSXP, total_matches));
+SEXP stretch_index=PROTECT(allocVector(REALSXP, Nv+1));
+
+SET_VECTOR_ELT(ans, 0, query_index);
+SET_VECTOR_ELT(ans, 1, match_index);
+SET_VECTOR_ELT(ans, 2, stretch_index);
+
+double *qi=REAL(query_index);
+double *mi=REAL(match_index);
+double *si=REAL(stretch_index);
+
+LIBMVL_OFFSET64 qi_idx=0, si_idx=1;
+si[0]=1;
+	
+for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
+	mvl_empty_extent_list(&el);
+	mvl_get_extents(&ei, hash[i], &el);
+	
+	LIBMVL_OFFSET64 matches=0;
+	
+	for(LIBMVL_OFFSET64 j=0;j<el.count;j++) {
+		for(LIBMVL_OFFSET64 m=el.start[j]; m<el.stop[j];m++,k++) {
+			qi[qi_idx]=i+1;
+			mi[qi_idx]=m+1;
+			qi_idx++;
+			matches++;
+			}
+		}
+	if(matches<1) {
+		qi[qi_idx]=i+1;
+		mi[qi_idx]=NA_REAL;
+		qi_idx++;
+		}
+	si[si_idx]=qi_idx+1;
+	si_idx++;	
+	}
+
+if(qi_idx!=total_matches || si_idx!=Nv+1) {
+	mvl_free_extent_list_arrays(&el);
+	free(hash);
+	error("Internal error %lld vs %lld or %lld vs %lld\n", qi_idx, total_matches, si_idx, Nv+1);	
+	}
+
+mvl_free_extent_list_arrays(&el);
+	
+free(hash);
+
+SEXP names = PROTECT(Rf_allocVector(STRSXP, 3));
+SET_STRING_ELT(names, 0, Rf_mkChar("index0"));
+SET_STRING_ELT(names, 1, Rf_mkChar("index1"));
+SET_STRING_ELT(names, 2, Rf_mkChar("stretches"));
+Rf_setAttrib(ans, R_NamesSymbol, names);
+
+UNPROTECT(5);
 return(ans);
 }
 
@@ -7388,7 +7550,13 @@ if(qi_idx!=total_matches || si_idx!=Nv+1) {
 mvl_free_sorted_hash_map(&shm);
 free(hash);
 
-UNPROTECT(4);
+SEXP names = PROTECT(Rf_allocVector(STRSXP, 3));
+SET_STRING_ELT(names, 0, Rf_mkChar("index0"));
+SET_STRING_ELT(names, 1, Rf_mkChar("index1"));
+SET_STRING_ELT(names, 2, Rf_mkChar("stretches"));
+Rf_setAttrib(ans, R_NamesSymbol, names);
+
+UNPROTECT(5);
 return(ans);
 }
 
@@ -7513,6 +7681,7 @@ static const R_CallMethodDef callMethods[] = {
   {"write_extent_index",  (DL_FUNC) &write_extent_index, 2},
   {"compute_repeats",  (DL_FUNC) &compute_repeats, 1},
   {"extent_index_lapply",  (DL_FUNC) &extent_index_lapply, 4},
+  {"extent_index_matches",  (DL_FUNC) &extent_index_matches, 2},
   {"extent_index_scan",  (DL_FUNC) &extent_index_scan, 3},
   {"write_sorted_hash_map_index",  (DL_FUNC) &write_sorted_hash_map_index, 3},
   {"sorted_hash_map_index_lapply",  (DL_FUNC) &sorted_hash_map_index_lapply, 4},

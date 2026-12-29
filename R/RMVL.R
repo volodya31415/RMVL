@@ -1982,7 +1982,7 @@ print.MVL_INDEX<-function(x, ...) {
 #' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.frame. 
 #' 	             When this parameter is missing some indices support scanning through groups of the entire index.
 #' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices.
-#'                   When this parameter is missing some indices support returning a list of three columns describing matches.
+#'                   When this parameter is missing some indices support returning a list of three columns describing matches in the same manner as \code{mvl_find_matches}
 #' 		     The first column gives indices into the query rows, the second column gives indices of matches and the third column describes stretches of repeated indices in the first column.
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
@@ -2006,6 +2006,9 @@ mvl_index_lapply<-function(index, data_list, fn) {
 	if(index_type==1) {
 		if(missing(data_list))
 			L<-.Call(extent_index_scan, index, fn, new.env())
+			else
+		if(missing(fn))
+			L<-.Call(extent_index_matches, index, data_list)
 			else
 			L<-.Call(extent_index_lapply, index, data_list, fn, new.env())
 		return(L)
