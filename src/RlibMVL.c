@@ -3110,33 +3110,58 @@ for(k=0;k<xlength(data_list);k++) {
 							error("Out of memory");
 							return(R_NilValue);
 							}
+
+						LIBMVL_OFFSET64 char_buf_free=0, char_buf_size=REWRITE_BUF_SIZE;
+						unsigned char *char_buf=calloc(char_buf_size, sizeof(*char_buf));
+						if(char_buf==NULL) {
+							free(strvec);
+							error("Out of memory");
+							return(R_NilValue);				
+							}
+			
+						LIBMVL_OFFSET64 char_buf_start=char_idx;
 						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
 								code=mvl_vector_data_uint8(vec)[i+j];
+								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
-									m=MVL_NA_STRING_LENGTH;
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-									//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-									strvec[i]=char_offset+char_idx+m;
-									char_idx+=m;
-									continue;
+									len=MVL_NA_STRING_LENGTH;
+									} else {
+									code--;
+									len=mvl_packed_list_get_entry_bytelength(levels, code);
+									ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
 									}
-								code--;
-								LIBMVL_OFFSET64 m=mvl_packed_list_get_entry_bytelength(levels, code);
-								ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
-								mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-								//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-								strvec[i]=char_offset+char_idx+m;
-								char_idx+=m;
+
+								if(len+char_buf_free>char_buf_size) {
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									char_buf_start=char_idx;
+									char_buf_free=0;
+									}
+			
+								if(len>char_buf_size) {			
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, len, ch);
+									char_buf_start+=len;
+									} else {
+									memcpy(&(char_buf[char_buf_free]), ch, len);
+									char_buf_free+=len;
+									}								
+								strvec[i]=char_offset+char_idx+len;
+								char_idx+=len;
 								}
 							i=j+REWRITE_BUF_SIZE>=nentries ? nentries-j : REWRITE_BUF_SIZE;
 							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, offset, vec_idx, i, strvec);
 							vec_idx+=i;
 							continue;
 							}
+						if(char_buf_free>0) {
+							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+							char_buf_start=char_idx;
+							char_buf_free=0;				
+							}
 						free(strvec);
+						free(char_buf);
 						#undef REWRITE_BUF_SIZE
 						break;
 						}
@@ -3163,32 +3188,57 @@ for(k=0;k<xlength(data_list);k++) {
 							return(R_NilValue);
 							}
 						
+						LIBMVL_OFFSET64 char_buf_free=0, char_buf_size=REWRITE_BUF_SIZE;
+						unsigned char *char_buf=calloc(char_buf_size, sizeof(*char_buf));
+						if(char_buf==NULL) {
+							free(strvec);
+							error("Out of memory");
+							return(R_NilValue);				
+							}
+			
+						LIBMVL_OFFSET64 char_buf_start=char_idx;
+						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
 								code=mvl_vector_data_uint16(vec)[i+j];
+								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
-									m=MVL_NA_STRING_LENGTH;
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-									//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-									strvec[i]=char_offset+char_idx+m;
-									char_idx+=m;
-									continue;
+									len=MVL_NA_STRING_LENGTH;
+									} else {
+									code--;
+									len=mvl_packed_list_get_entry_bytelength(levels, code);
+									ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
 									}
-								code--;
-								LIBMVL_OFFSET64 m=mvl_packed_list_get_entry_bytelength(levels, code);
-								ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
-								mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-								//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-								strvec[i]=char_offset+char_idx+m;
-								char_idx+=m;
+
+								if(len+char_buf_free>char_buf_size) {
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									char_buf_start=char_idx;
+									char_buf_free=0;
+									}
+			
+								if(len>char_buf_size) {			
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, len, ch);
+									char_buf_start+=len;
+									} else {
+									memcpy(&(char_buf[char_buf_free]), ch, len);
+									char_buf_free+=len;
+									}
+								strvec[i]=char_offset+char_idx+len;
+								char_idx+=len;
 								}
 							i=j+REWRITE_BUF_SIZE>=nentries ? nentries-j : REWRITE_BUF_SIZE;
 							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, offset, vec_idx, i, strvec);
 							vec_idx+=i;
 							continue;
 							}
+						if(char_buf_free>0) {
+							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+							char_buf_start=char_idx;
+							char_buf_free=0;				
+							}
 						free(strvec);
+						free(char_buf);
 						#undef REWRITE_BUF_SIZE
 						break;
 						}
@@ -3215,32 +3265,57 @@ for(k=0;k<xlength(data_list);k++) {
 							return(R_NilValue);
 							}
 						
+						LIBMVL_OFFSET64 char_buf_free=0, char_buf_size=REWRITE_BUF_SIZE;
+						unsigned char *char_buf=calloc(char_buf_size, sizeof(*char_buf));
+						if(char_buf==NULL) {
+							free(strvec);
+							error("Out of memory");
+							return(R_NilValue);				
+							}
+			
+						LIBMVL_OFFSET64 char_buf_start=char_idx;
+						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
 								code=mvl_vector_data_uint32(vec)[i+j];
+								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
-									m=MVL_NA_STRING_LENGTH;
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-									//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-									strvec[i]=char_offset+char_idx+m;
-									char_idx+=m;
-									continue;
+									len=MVL_NA_STRING_LENGTH;
+									} else {
+									code--;
+									len=mvl_packed_list_get_entry_bytelength(levels, code);
+									ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
 									}
-								code--;
-								LIBMVL_OFFSET64 m=mvl_packed_list_get_entry_bytelength(levels, code);
-								ch=(char *)mvl_packed_list_get_entry(levels, levels_data, code);
-								mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-								//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-								strvec[i]=char_offset+char_idx+m;
-								char_idx+=m;
+
+								if(len+char_buf_free>char_buf_size) {
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									char_buf_start=char_idx;
+									char_buf_free=0;
+									}
+			
+								if(len>char_buf_size) {			
+									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, len, ch);
+									char_buf_start+=len;
+									} else {
+									memcpy(&(char_buf[char_buf_free]), ch, len);
+									char_buf_free+=len;
+									}
+								strvec[i]=char_offset+char_idx+len;
+								char_idx+=len;
 								}
 							i=j+REWRITE_BUF_SIZE>=nentries ? nentries-j : REWRITE_BUF_SIZE;
 							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, offset, vec_idx, i, strvec);
 							vec_idx+=i;
 							continue;
 							}
+						if(char_buf_free>0) {
+							mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+							char_buf_start=char_idx;
+							char_buf_free=0;				
+							}
 						free(strvec);
+						free(char_buf);
 						#undef REWRITE_BUF_SIZE
 						break;
 						}
@@ -3623,7 +3698,7 @@ for(k=0;k<xlength(data_list);k++) {
 			mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, offset, vec_idx, xlength(data), REAL(data));
 			vec_idx+=xlength(data);
 			break;
-		case 10000:
+		case 10000: {
 			#define REWRITE_BUF_SIZE (1024*1024)
 			
 			strvec=calloc(REWRITE_BUF_SIZE, sizeof(*strvec));
@@ -3632,33 +3707,61 @@ for(k=0;k<xlength(data_list);k++) {
 				return(R_NilValue);
 				}
 			
+			LIBMVL_OFFSET64 char_buf_free=0, char_buf_size=REWRITE_BUF_SIZE;
+
+			unsigned char *char_buf=calloc(char_buf_size, sizeof(*char_buf));
+			if(char_buf==NULL) {
+				free(strvec);
+				error("Out of memory");
+				return(R_NilValue);				
+				}
+
+			LIBMVL_OFFSET64 char_buf_start=char_idx;
+			
 			/* TODO: it would be nice to bounce strings against internal buffer to reduce frequency of rewrite() calls */
 			for(j=0;j<xlength(data);j+=REWRITE_BUF_SIZE) {
 				for(i=0;i+j<xlength(data) && i<REWRITE_BUF_SIZE;i++) {
 					sch=STRING_ELT(data, i+j);
+					LIBMVL_OFFSET64 len;
 					if(sch==NA_STRING) {
 						ch=MVL_NA_STRING;
-						m=MVL_NA_STRING_LENGTH;
-						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-						//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-						strvec[i]=char_offset+char_idx+m;
-						char_idx+=m;
+						len=MVL_NA_STRING_LENGTH;
 						} else {
 						ch=CHAR(sch);
-						long long m=xlength(sch);
-						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, m, ch);
-						//Rprintf("str %s %d %ld\n", ch, m, char_idx);
-						strvec[i]=char_offset+char_idx+m;
-						char_idx+=m;
+						len=xlength(sch);
 						}
+					
+					if(len+char_buf_free>char_buf_size) {
+						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+						char_buf_start=char_idx;
+						char_buf_free=0;
+						}
+
+					if(len>char_buf_size) {			
+						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, len, ch);
+						char_buf_start+=len;
+						} else {
+						memcpy(&(char_buf[char_buf_free]), ch, len);
+						char_buf_free+=len;
+						}
+					//Rprintf("str %s %d %ld\n", ch, m, char_idx);
+					strvec[i]=char_offset+char_idx+len;
+					char_idx+=len;
 					}
 				i=j+REWRITE_BUF_SIZE>=xlength(data) ? xlength(data)-j : REWRITE_BUF_SIZE;
 				mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, offset, vec_idx, i, strvec);
 				vec_idx+=i;
 				}
+			if(char_buf_free>0) {
+				mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+				char_buf_start=char_idx;
+				char_buf_free=0;				
+				}
 			#undef REWRITE_BUF_SIZE
-			free(strvec);				
+			free(strvec);
+			free(char_buf);
 			break;
+			}
 // 		case 10001:
 // 			if(length(data)!=1) {
 // 				error("data has to be length 1 string vector");
