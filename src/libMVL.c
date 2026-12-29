@@ -3073,7 +3073,6 @@ for(j=0;j<vec_count;j++) {
 		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
 			LIBMVL_VECTOR *levels;
 			LIBMVL_OFFSET64 levels_offset, nlevels;
-			int err;
 		
 			if(vec_data==NULL)return -6;
 			if(vec_data[j]==NULL)return -7;

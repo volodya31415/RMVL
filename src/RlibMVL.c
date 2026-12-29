@@ -223,7 +223,6 @@ int idx;
 int err;
 MMAPED_LIBRARY *p;
 LIBMVL_OFFSET64 new_length;
-void *data;
 size_t cur;
 
 if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
