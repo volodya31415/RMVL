@@ -6937,7 +6937,7 @@ if(vec_types==NULL) {
 LIBMVL_OFFSET64 *hash=calloc(Nv, sizeof(*hash));
 if(hash==NULL) {
 	free(vec_types);
-	error("Out of memory while allocating %llu items of size %lu", Nv, sizeof(*hash));
+	error("Out of memory while allocating %llu items of size %llu", Nv, sizeof(*hash));
 	return(R_NilValue);	
 	}
 
@@ -6977,7 +6977,7 @@ if(do_hash) {
 			default:
 				free(hash);
 				free(vec_types);
-				error("Cannot handle R vector of type %d", v0);
+				error("Cannot handle R vector of type %d", TYPEOF(v0));
 				return(R_NilValue);
 				break;			
 			}
@@ -7694,10 +7694,9 @@ static const R_CallMethodDef callMethods[] = {
 
 
 void R_init_RMVL(DllInfo *info) {
+  if(sizeof(LIBMVL_OFFSET64)!=8)error("Compilation error: LIBMVL_OFFSET64 is not 8-bytes long.");
 
   R_registerRoutines(info, cMethods, callMethods, NULL, NULL);
   R_useDynamicSymbols(info, FALSE);
-  
-  if(sizeof(LIBMVL_OFFSET64)!=8)error("Compilation error: LIBMVL_OFFSET64 is not 8-bytes long.");
-
+  R_forceSymbols(info, TRUE);
 }
