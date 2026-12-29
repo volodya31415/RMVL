@@ -423,7 +423,7 @@ return(R_NilValue);
 SEXP VECTOR_ELT_STR(SEXP list, const char *s)
 {
 SEXP elt=R_NilValue;
-SEXP names=getAttrib(list, R_NamesSymbol);
+SEXP names=PROTECT(getAttrib(list, R_NamesSymbol));
 SEXP sch;
 
 if(xlength(names)<xlength(list))return(R_NilValue);
@@ -436,6 +436,7 @@ for (long i=0; i<xlength(list); i++) {
 		break;
 		}
 	}
+UNPROTECT(1);
 return elt;
 }
 
@@ -447,18 +448,26 @@ double doffset;
 LIBMVL_OFFSET64 *offset=(LIBMVL_OFFSET64 *)&doffset;
 
 sidx=PROTECT(VECTOR_ELT_STR(obj, "handle"));
-sofs=VECTOR_ELT_STR(obj, "offset");
+sofs=PROTECT(VECTOR_ELT_STR(obj, "offset"));
 
 *idx=-1;
 *ofs=0;
 
-if(sidx!=R_NilValue && length(sidx)==1)*idx=INTEGER(sidx)[0];
+if(sidx!=R_NilValue && length(sidx)==1 && TYPEOF(sidx)==INTSXP)*idx=INTEGER(sidx)[0];
 
-if((*idx)>=0 && sofs!=R_NilValue && length(sofs)==1) {
+if(*idx>=libraries_free)*idx=-1;
+if(libraries[*idx].ctx==NULL)*idx=-1;
+
+if((*idx)>=0 && sofs!=R_NilValue && length(sofs)==1 && TYPEOF(sofs)==REALSXP) {
 	doffset=REAL(sofs)[0];
 	*ofs=*offset;
+	if(*ofs>=libraries[*idx].ctx->data_size) {
+		*idx=-1;
+		*ofs=0;
+		}
 	}
-UNPROTECT(1);
+
+UNPROTECT(2);
 }
 
 
@@ -6765,6 +6774,7 @@ if(vec_types==NULL) {
 
 LIBMVL_OFFSET64 *hash=calloc(Nv, sizeof(*hash));
 if(hash==NULL) {
+	free(vec_types);
 	error("Out of memory while allocating %llu items of size %lu", Nv, sizeof(*hash));
 	return(R_NilValue);	
 	}
@@ -6775,6 +6785,8 @@ if(do_hash) {
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 		SEXP v0=PROTECT(VECTOR_ELT(data_list, i));
 		if(hash_vector_range(v0, 0, Nv, -1, hash)) {
+			free(vec_types);
+			free(hash);
 			UNPROTECT(1);
 			return(R_NilValue);
 			}
@@ -6790,11 +6802,11 @@ if(do_hash) {
 				break;
 			case VECSXP:
 				decode_mvl_object(v0, &data_idx, &data_offset);
-				UNPROTECT(1);
 				LIBMVL_VECTOR * vec=get_mvl_vector(data_idx, data_offset);
 				if(vec==NULL) {
 					free(hash);
 					free(vec_types);
+					UNPROTECT(1);
 					error("Not an MVL object");
 					return(R_NilValue);
 					}
@@ -6844,6 +6856,7 @@ if(do_hash) {
 			if(vec==NULL) {
 				free(hash);
 				free(vec_types);
+				UNPROTECT(1);
 				error("Not an MVL object");
 				return(R_NilValue);
 				}
@@ -6875,6 +6888,7 @@ if(do_hash) {
 				default:
 					free(hash);
 					free(vec_types);
+					UNPROTECT(1);
 					error("Cannot handle MVL vector of type %d", mvl_vector_type(vec));
 					return(R_NilValue);
 					break;
@@ -6946,6 +6960,11 @@ LIBMVL_VECTOR *vec;
 SEXP ans, sa, R_fcall, tmp;
 double *pd;
 LIBMVL_SORTED_HASH_MAP shm;
+
+if(xlength(data_list)<1) {
+	error("No index vectors");
+	return(R_NilValue);
+	}
 
 if(TYPEOF(data_list)!=VECSXP) {
 	error("Second argument should be a list (or data frame) of vectors to query");
@@ -7156,6 +7175,11 @@ int data_idx, index_idx, err;
 LIBMVL_VECTOR *vec;
 SEXP ans, sa, R_fcall, tmp;
 LIBMVL_SORTED_HASH_MAP shm;
+
+if(xlength(data_list)<1) {
+	error("No index vectors");
+	return(R_NilValue);
+	}
 
 if(TYPEOF(data_list)!=VECSXP) {
 	error("Second argument should be a list (or data frame) of vectors to query");
@@ -7377,6 +7401,11 @@ double *pd;
 LIBMVL_SORTED_HASH_MAP shm;
 
 decode_mvl_object(index0, &index_idx, &index_offset);
+
+if(index_idx<0) {
+	error("sorted hash map index is not an MVL OBJECT");
+	return(R_NilValue);
+	}
 
 memset(&shm, 0, sizeof(shm));
 

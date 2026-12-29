@@ -3960,6 +3960,7 @@ for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 		if(((idx0>>count_bits) & check_mask)!=check)continue;
 		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
 		if(idx1!=i) shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT;
+		if(idx1<i)break; /* We already checked other matching hashes */
 		if(hash[idx1]!=hash[i]) {
 			//fprintf(stderr, "Hash mismatch hash[%llu]=%08llx != hash[%llu]=%08llx\n", idx1, hash[idx1], i, hash[i]);
 			shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT;
@@ -4038,7 +4039,7 @@ if(type!=MVL_SORTED_HASH_MAP_INDEX) {
 	}
 
 flag=mvl_named_list_get_double(L, data, data_size, -1, "flags", 0);
-shm->flags|=flag;
+shm->flags|=flag & 0xffff;
 
 shm->key_bits=mvl_named_list_get_double(L, data, data_size, -1, "key_bits", 0);
 shm->check_bits=mvl_named_list_get_double(L, data, data_size, -1, "check_bits", 0);
@@ -4081,6 +4082,7 @@ if(vec!=NULL && mvl_vector_type(vec)==LIBMVL_VECTOR_INT32) {
 	shm->vec_count=mvl_vector_nentries(vec);
 	}
 
+mvl_free_named_list(L);
 return(0);
 }
 
