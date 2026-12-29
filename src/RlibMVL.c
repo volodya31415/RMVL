@@ -4630,7 +4630,6 @@ SEXP write_spatial_groups1(SEXP idx0, SEXP data_list, SEXP sbits)
 {
 int data_idx, idx;
 LIBMVL_OFFSET64 data_offset;
-SEXP data;
 
 void **vec_data;
 LIBMVL_VECTOR **vectors;
@@ -6355,7 +6354,7 @@ return(ans);
 
 SEXP group_lapply(SEXP si, SEXP index, SEXP fn, SEXP env)
 {
-LIBMVL_OFFSET64 N, Nidx, stretch_max;
+LIBMVL_OFFSET64 N, Nidx;
 SEXP ans, vidx, R_fcall;
 
 double *psi, *pidx, *pidx2;
@@ -6384,7 +6383,7 @@ ans=PROTECT(allocVector(VECSXP, N));
 R_fcall = PROTECT(lang2(fn, R_NilValue));
 
 #if 0
-stretch_max=1;
+LIBMVL_OFFSET64 stretch_max=1;
 for(LIBMVL_OFFSET64 i=0;i<N;i++) {
 	LIBMVL_OFFSET64 k=psi[i+1]-psi[i];
 	if(k>stretch_max)stretch_max=k;
@@ -6716,8 +6715,7 @@ SEXP extent_index_matches(SEXP extent_index0, SEXP data_list)
 LIBMVL_OFFSET64 data_offset, index_offset, Nv, indices_free, *hash, k;
 int data_idx, index_idx, err;
 LIBMVL_VECTOR *vec;
-SEXP ans, sa, tmp;
-double *pd;
+SEXP ans;
 LIBMVL_EXTENT_INDEX ei;
 LIBMVL_EXTENT_LIST el;
 
@@ -7437,10 +7435,10 @@ return(ans);
 
 SEXP sorted_hash_map_index_matches(SEXP index0, SEXP data_list)
 {
-LIBMVL_OFFSET64 data_offset, index_offset, Nv, indices_free, *hash, k;
+LIBMVL_OFFSET64 data_offset, index_offset, Nv, *hash;
 int data_idx, index_idx, err;
 LIBMVL_VECTOR *vec;
-SEXP ans, sa, R_fcall, tmp;
+SEXP ans;
 LIBMVL_SORTED_HASH_MAP shm;
 
 if(xlength(data_list)<1) {
@@ -7667,7 +7665,7 @@ return(ans);
 
 SEXP sorted_hash_map_index_scan(SEXP index0, SEXP fn, SEXP env)
 {
-LIBMVL_OFFSET64 index_offset, Nv, indices_free, k;
+LIBMVL_OFFSET64 index_offset, Nv, indices_free;
 int index_idx, err;
 SEXP ans, sa, R_fcall, tmp;
 double *pd;

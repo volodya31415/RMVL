@@ -421,11 +421,6 @@ return(offset);
  */
 LIBMVL_OFFSET64 mvl_write_vector(LIBMVL_CONTEXT *ctx, int type, LIBMVL_OFFSET64 length, const void *data, LIBMVL_OFFSET64 metadata)
 {
-LIBMVL_OFFSET64 byte_length;
-int padding;
-unsigned char *zeros;
-off_t offset;
-
 memset(&(ctx->tmp_vh), 0, sizeof(ctx->tmp_vh));
 ctx->tmp_vh.length=length;
 ctx->tmp_vh.type=type;
@@ -529,11 +524,6 @@ return(offset);
  */
 LIBMVL_OFFSET64 mvl_start_write_vector(LIBMVL_CONTEXT *ctx, int type, LIBMVL_OFFSET64 expected_length, LIBMVL_OFFSET64 length, const void *data, LIBMVL_OFFSET64 metadata)
 {
-LIBMVL_OFFSET64 byte_length, total_byte_length;
-int padding;
-unsigned char *zeros;
-off_t offset;
-
 if(length>expected_length) {
 	mvl_set_error(ctx, LIBMVL_ERR_INVALID_PARAMETER);
 	return(LIBMVL_NULL_OFFSET);
@@ -1718,9 +1708,7 @@ mvl_add_list_entry(ctx->directory, tag_size, tag, offset);
  */
 LIBMVL_OFFSET64 mvl_write_directory(LIBMVL_CONTEXT *ctx)
 {
-LIBMVL_OFFSET64 *p;
 LIBMVL_OFFSET64 offset;
-off_t cur;
 
 if(ctx->directory->free<1) {
 	mvl_set_error(ctx, LIBMVL_ERR_EMPTY_DIRECTORY);
@@ -1729,7 +1717,7 @@ if(ctx->directory->free<1) {
 
 #ifdef MVL_OLD_DIRECTORY
 
-p=do_malloc(ctx->directory->free*2, sizeof(*p));
+LIBMVL_OFFSET64 *p=do_malloc(ctx->directory->free*2, sizeof(*p));
 for(int i=0;i<ctx->directory->free;i++) {
 // 	p[i]=mvl_write_vector(ctx, LIBMVL_VECTOR_UINT8,  strlen(ctx->directory[i].tag), ctx->directory[i].tag, LIBMVL_NO_METADATA);
 // 	p[i+ctx->dir_free]=ctx->directory[i].offset;
@@ -1738,7 +1726,7 @@ for(int i=0;i<ctx->directory->free;i++) {
 	}
 
 
-cur=do_ftello(ctx->f);
+off_t cur=do_ftello(ctx->f);
 
 if((long long int)cur<0) {
 	perror("mvl_write_directory");
@@ -2252,9 +2240,6 @@ void mvl_load_image(LIBMVL_CONTEXT *ctx, const void *data, LIBMVL_OFFSET64 lengt
 {
 LIBMVL_PREAMBLE *pr=(LIBMVL_PREAMBLE *)data;
 LIBMVL_POSTAMBLE *pa;
-LIBMVL_VECTOR *dir, *a;
-LIBMVL_OFFSET64 k;
-int i;
 int err;
 
 if(length<sizeof(LIBMVL_POSTAMBLE)+sizeof(LIBMVL_PREAMBLE)) {
@@ -2294,9 +2279,9 @@ switch(pa->type) {
 			ctx->directory=mvl_create_named_list(100);
 		break;
 #ifdef MVL_READ_OLD_DIRECTORY
-	case LIBMVL_VECTOR_POSTAMBLE1:
-		dir=(LIBMVL_VECTOR *)&(((unsigned char *)data)[pa->directory]);
-		k=dir->header.length>>1;
+	case LIBMVL_VECTOR_POSTAMBLE1: {
+		LIBMVL_VECTOR *dir=(LIBMVL_VECTOR *)&(((unsigned char *)data)[pa->directory]);
+		LIBMVL_OFFSET64 k=dir->header.length>>1;
 
 		ctx->directory=mvl_create_named_list(k);
 
@@ -2319,13 +2304,14 @@ switch(pa->type) {
 		// 	a=(LIBMVL_VECTOR *)&(((unsigned char *)data)[mvl_vector_data(dir).offset[i]]);
 		// 	ctx->directory[i].tag=memndup(mvl_vector_data(a).b, a->header.length);
 		// 	}
-		for(i=0;i<k;i++) {
-			a=(LIBMVL_VECTOR *)&(((unsigned char *)data)[mvl_vector_data_offset(dir)[i]]);
+		for(LIBMVL_OFFSET64 i=0;i<k;i++) {
+			LIBMVL_VECTOR *a=(LIBMVL_VECTOR *)&(((unsigned char *)data)[mvl_vector_data_offset(dir)[i]]);
 
 			mvl_add_list_entry(ctx->directory, a->header.length, (const char *)mvl_vector_data_uint8(a), mvl_vector_data_offset(dir)[i+k]);
 			}
 		mvl_recompute_named_list_hash(ctx->directory);
 		break;
+		}
 #endif
 	default:
 		ctx->directory=mvl_create_named_list(100);
@@ -2931,7 +2917,6 @@ for(j=0;j<vec_count;j++) {
 		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
 			LIBMVL_VECTOR *levels;
 			LIBMVL_OFFSET64 levels_offset, nlevels;
-			int err;
 		
 			if(vec_data==NULL)return -6;
 			if(vec_data[j]==NULL)return -7;
@@ -2942,8 +2927,7 @@ for(j=0;j<vec_count;j++) {
 			nlevels=mvl_vector_nentries(levels);
 		
 			for(i=0;i<indices_count;i++) {
-				LIBMVL_OFFSET64 code, level_idx, len;
-				const unsigned char *s;
+				LIBMVL_OFFSET64 code, level_idx;
 		
 				/* Codes are stored inline after the enum vector header. */
 				switch(mvl_vector_type(vec[j])) {
@@ -3100,8 +3084,7 @@ for(j=0;j<vec_count;j++) {
 			nlevels=mvl_vector_nentries(levels);
 		
 			for(i=0;i<indices_count;i++) {
-				LIBMVL_OFFSET64 code, level_idx, len;
-				const unsigned char *s;
+				LIBMVL_OFFSET64 code, level_idx;
 		
 				/* Codes are stored inline after the enum vector header. */
 				switch(mvl_vector_type(vec[j])) {
