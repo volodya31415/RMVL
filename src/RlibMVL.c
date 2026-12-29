@@ -3135,7 +3135,7 @@ for(k=0;k<xlength(data_list);k++) {
 									}
 
 								if(len+char_buf_free>char_buf_size) {
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									if(char_buf_free>0)mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
 									char_buf_start=char_idx;
 									char_buf_free=0;
 									}
@@ -3212,7 +3212,7 @@ for(k=0;k<xlength(data_list);k++) {
 									}
 
 								if(len+char_buf_free>char_buf_size) {
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									if(char_buf_free>0)mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
 									char_buf_start=char_idx;
 									char_buf_free=0;
 									}
@@ -3289,7 +3289,7 @@ for(k=0;k<xlength(data_list);k++) {
 									}
 
 								if(len+char_buf_free>char_buf_size) {
-									mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+									if(char_buf_free>0)mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
 									char_buf_start=char_idx;
 									char_buf_free=0;
 									}
@@ -3732,7 +3732,7 @@ for(k=0;k<xlength(data_list);k++) {
 						}
 					
 					if(len+char_buf_free>char_buf_size) {
-						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
+						if(char_buf_free>0)mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_buf_start, char_buf_free, char_buf);
 						char_buf_start=char_idx;
 						char_buf_free=0;
 						}

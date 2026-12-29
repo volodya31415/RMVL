@@ -206,6 +206,11 @@ mvl_recompute_named_list_hash(ctx->cached_strings);
 
 ctx->flags=0;
 
+ctx->tmp_buf1_size=1024*1024;
+ctx->tmp_buf2_size=1024*1024;
+ctx->tmp_buf1=do_malloc(ctx->tmp_buf1_size, sizeof(*ctx->tmp_buf1));
+ctx->tmp_buf2=do_malloc(ctx->tmp_buf2_size, sizeof(*ctx->tmp_buf2));
+
 #if HAVE_POSIX_FALLOCATE
 ctx->flags|=LIBMVL_CTX_FLAG_HAVE_POSIX_FALLOCATE;
 #endif
@@ -230,6 +235,8 @@ return(ctx);
  */
 void mvl_free_context(LIBMVL_CONTEXT *ctx)
 {
+free(ctx->tmp_buf1);
+free(ctx->tmp_buf2);
 mvl_free_named_list(ctx->directory);
 // for(LIBMVL_OFFSET64 i=0;i<ctx->dir_free;i++)
 // 	free(ctx->directory[i].tag);
@@ -1098,9 +1105,41 @@ if((long long int)offset<0) {
 	mvl_set_error(ctx, LIBMVL_ERR_FTELL);
 	}
 
-mvl_write(ctx, sizeof(ctx->tmp_vh), &ctx->tmp_vh);
-for(i=0;i<nvec;i++)
-	mvl_write(ctx, lengths[i]*item_size, data[i]);
+
+LIBMVL_OFFSET64 buf_free=0;
+LIBMVL_OFFSET64 buf_size=ctx->tmp_buf1_size;
+unsigned char *buf=ctx->tmp_buf1;
+
+if(buf_free+sizeof(ctx->tmp_vh)<buf_size) {
+	memcpy(&(buf[buf_free]), &(ctx->tmp_vh), sizeof(ctx->tmp_vh));
+	buf_free+=sizeof(ctx->tmp_vh);
+	} else {
+	mvl_write(ctx, sizeof(ctx->tmp_vh), &ctx->tmp_vh);
+	}
+
+for(i=0;i<nvec;i++) {
+	LIBMVL_OFFSET64 len=lengths[i]*item_size;
+	if(buf_free+len>buf_size) {
+		if(buf_free>0)mvl_write(ctx, buf_free, buf);		
+		buf_free=0;
+		}
+	if(len>buf_size)
+		mvl_write(ctx, len, data[i]);
+		else {
+		memcpy(&(buf[buf_free]), data[i], len);
+		buf_free+=len;
+		}
+	}
+if(padding+buf_free<1)return(offset);
+
+if(padding+buf_free<buf_size) {
+	memset(&(buf[buf_free]), 0, padding);
+	buf_free+=padding;
+	padding=0;
+	}
+
+if(buf_free>0)mvl_write(ctx, buf_free, buf);		
+buf_free=0;
 
 if(padding>0) {
 	zeros=alloca(padding);

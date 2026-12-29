@@ -303,6 +303,11 @@ typedef struct {
 	LIBMVL_PREAMBLE tmp_preamble;
 	LIBMVL_POSTAMBLE tmp_postamble;
 	LIBMVL_VECTOR_HEADER tmp_vh;
+
+	LIBMVL_OFFSET64 tmp_buf1_size;
+	LIBMVL_OFFSET64 tmp_buf2_size;
+	unsigned char *tmp_buf1;
+	unsigned char *tmp_buf2;
 	
 	int abort_on_error;
 	int flags;
