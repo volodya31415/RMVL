@@ -1719,7 +1719,7 @@ switch(type) {
 						offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, MVL_NA_STRING_LENGTH, MVL_NA_STRING, *moffset);
 					} else {
 					const char *bd=CHAR(sch);
-					offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, strlen(bd), bd, *moffset);
+					offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, xlength(sch), bd, *moffset);
 					}
 				break;
 			default:
@@ -1794,8 +1794,9 @@ switch(type) {
 			return(R_NilValue);
 			}
 		for(i=0;i<xlength(data);i++) {
-			ch=CHAR(STRING_ELT(data, i));
-			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, strlen(ch), ch, 0);
+			SXP v0=STRING_ELT(data, i);
+			ch=CHAR(v0);
+			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(v0), ch, 0);
 			}
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), strvec, *moffset);
 		free(strvec);
@@ -1835,7 +1836,7 @@ switch(type) {
 			offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, MVL_NA_STRING_LENGTH, MVL_NA_STRING, *moffset);
 			else {
 			ch=CHAR(sch);
-			offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, strlen(ch), ch, *moffset);
+			offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(sch), ch, *moffset);
 			}
 		break;
 		
@@ -2170,7 +2171,7 @@ switch(type) {
 					offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, expected_length, MVL_NA_STRING_LENGTH, MVL_NA_STRING, *moffset);
 					else {
 					const char *bd=CHAR(ch);
-					offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, expected_length, strlen(bd), bd, *moffset);
+					offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, expected_length, xlength(ch), bd, *moffset);
 					}
 				break;
 			default:
@@ -2245,8 +2246,9 @@ switch(type) {
 			return(R_NilValue);
 			}
 		for(i=0;i<xlength(data);i++) {
-			ch=CHAR(STRING_ELT(data, i));
-			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, strlen(ch), ch, 0);
+			SEXP v=STRING_ELT(data, i);
+			ch=CHAR(v);
+			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(v), ch, 0);
 			}
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), strvec, *moffset);
 		free(strvec);
@@ -2277,7 +2279,7 @@ switch(type) {
 			offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, expected_length, MVL_NA_STRING_LENGTH, MVL_NA_STRING, *moffset);
 			else {
 			ch=CHAR(sch);
-			offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, expected_length, strlen(ch), ch, *moffset);
+			offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, expected_length, xlength(sch), ch, *moffset);
 			}
 		break;
 	case 10002: /* integer64 type support */
@@ -2434,7 +2436,7 @@ switch(type) {
 					mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
 					else {
 					const char *bd=CHAR(ch);
-					mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, strlen(bd), bd);
+					mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, xlength(ch), bd);
 					}
 				break;
 			default:
@@ -2542,8 +2544,9 @@ switch(type) {
 			return(R_NilValue);
 			}
 		for(i=0;i<xlength(data);i++) {
-			ch=CHAR(STRING_ELT(data, i));
-			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, strlen(ch), ch, 0);
+			SXP v0=STRING_ELT(data, i);
+			ch=CHAR(v0);
+			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(v0), ch, 0);
 			}
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), strvec, *moffset);
 		free(strvec);
@@ -2573,7 +2576,7 @@ switch(type) {
 			mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, MVL_NA_STRING_LENGTH, MVL_NA_STRING);
 			else {
 			ch=CHAR(sch);
-			mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, strlen(ch), ch);
+			mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, xlength(sch), ch);
 			}
 		break;
 		
@@ -2691,7 +2694,7 @@ for(k=0;k<xlength(data_list);k++) {
 					if(sch==NA_STRING)
 						char_total_length+=MVL_NA_STRING_LENGTH;
 						else
-						char_total_length+=strlen(CHAR(sch));
+						char_total_length+=xlength(sch);
 					}
 				break;
 			default:
@@ -3661,8 +3664,9 @@ for(k=0;k<xlength(data_list);k++) {
 // 				error("data has to be length 1 string vector");
 // 				return(R_NilValue);
 // 				}
-// 			ch=CHAR(STRING_ELT(data, 0));
-// 			offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, strlen(ch), ch, *moffset);
+// 			SXP v0=STRING_ELT(data, 0)
+// 			ch=CHAR(v0);
+// 			offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(v0), ch, *moffset);
 // 			break;
 
 		case 10002: /* integer64 type support */
@@ -5200,7 +5204,7 @@ switch(TYPEOF(sexp)) {
 				out[i-i0]=mvl_accumulate_hash64(out[i-i0], (unsigned char*)MVL_NA_STRING, MVL_NA_STRING_LENGTH);
 				else {
 				ps=(unsigned char *)CHAR(sch);
-				out[i-i0]=mvl_accumulate_hash64(out[i-i0], ps, strlen((char *)ps));
+				out[i-i0]=mvl_accumulate_hash64(out[i-i0], ps, xlength(sch));
 				}
 			}
 		

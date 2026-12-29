@@ -2,14 +2,13 @@ require("RMVL")
 
 M<-mvl_open("test1.mvl", create=TRUE, append=TRUE)
 
-u<-as.character((1:2e6) %% 15)
+u<-as.character((1:1.05e6) %% 15)
 attr(u, "MVL_TYPE")<-10004
 mvl_write_object(M, u, name="u")
 
-v<-as.character((1:3e6) %% 1550)
+v<-as.character((1:1.06e6) %% 1550)
 attr(v, "MVL_TYPE")<-10004
 mvl_write_object(M, v, name="v")
-
 
 x<-as.character(1:10)
 attr(x, "MVL_TYPE")<-10004
@@ -152,3 +151,5 @@ compare_vectors(c(u,v,x,y,z,w,t), M2["uvxyzwt1"], "uvxyzwt1")
 
 mvl_close(M2)
 
+unlink("test1.mvl")
+unlink("test2.mvl")
