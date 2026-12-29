@@ -1072,7 +1072,7 @@ return(offset);
  *   @param metadata an optional offset to previously written metadata. Specify LIBMVL_NO_METADATA if not needed
  *   @return an offset into the file, suitable for adding to MVL file directory, or to other MVL objects
  */
-LIBMVL_OFFSET64 mvl_write_concat_vectors(LIBMVL_CONTEXT *ctx, int type, long nvec, const long *lengths, void **data, LIBMVL_OFFSET64 metadata)
+LIBMVL_OFFSET64 mvl_write_concat_vectors(LIBMVL_CONTEXT *ctx, int type, long nvec, const LIBMVL_OFFSET64 *lengths, void **data, LIBMVL_OFFSET64 metadata)
 {
 LIBMVL_OFFSET64 byte_length, length;
 int padding, item_size;
@@ -1261,7 +1261,7 @@ switch(type) {
 LIBMVL_OFFSET64 mvl_write_packed_list(LIBMVL_CONTEXT *ctx, long count, const long *str_size,  unsigned char **str, LIBMVL_OFFSET64 metadata)
 {
 LIBMVL_OFFSET64 *ofsv, ofs1, ofs2, len1;
-long *str_size2;
+LIBMVL_OFFSET64 *str_size2;
 long i;
 ofsv=do_malloc(count+1, sizeof(*ofsv));
 str_size2=do_malloc(count, sizeof(*str_size2));

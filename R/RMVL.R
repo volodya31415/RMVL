@@ -60,7 +60,7 @@ mvl_open<-function(filename, append=FALSE, create=FALSE) {
 	return(MVLHANDLE)
 	}
 
-	
+
 #' Enlarge memory map to include recently loaded data.
 #'
 #' This function operates on MVL files opened for writing. When writing new data to the MVL file that data is appended at the end and past the end of previously mapped data. 
@@ -93,8 +93,8 @@ mvl_remap<-function(MVLHANDLE, append=TRUE) {
 	MVLHANDLE[["mode"]]<-mode
 	return(MVLHANDLE)
 	}
-	
-	
+
+
 #' Close MVL file
 #'
 #' Closes MVL file releasing all resources.
@@ -114,18 +114,18 @@ mvl_remap<-function(MVLHANDLE, append=TRUE) {
 #'
 mvl_close<-function(MVLHANDLE, checksums=FALSE) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
-	
+
 	if(checksums) {
 		if(unclass(MVLHANDLE)[["mode"]]==0)stop("Cannot write checksums because MVLHANDLE is read-only")
 		mvl_remap(MVLHANDLE)
 		.Call(compute_full_checksums, unclass(MVLHANDLE)[["handle"]])
 		}
-	
+
 	.Call(close_library, unclass(MVLHANDLE)[["handle"]])
 
 	return(invisible(NULL))
 	}
-	
+
 mvl_get_directory<-function(MVLHANDLE) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	return(.Call(get_directory, unclass(MVLHANDLE)[["handle"]]))
@@ -150,8 +150,8 @@ mvl_xlength<-function(x) {
 	if(inherits(x, "MVL_OBJECT"))return(unclass(x)[["length"]])
 	return(.Call(mvl_xlength_int, x))
 	}
-	
-	
+
+
 #' Return status of MVL package
 #'
 #' @return list of status values
@@ -161,7 +161,7 @@ mvl_status<-function() {
 	L[["mvl_small_length"]]<-MVL_SMALL_LENGTH
 	return(L)
 	}
-	
+
 mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
@@ -173,8 +173,8 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 			if(type==100)stop("Only vector like MVL_OBJECTs are supported")
 			if(type==102)type<-10000
 			if(type>0)
-				return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), list(x), metadata.offset)) 
-				else 
+				return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), list(x), metadata.offset))
+				else
 				stop("Malformed MVL_OBJECT")
 			} else {
 			if(inherits(x, "MVL_OFFSET")) type<-100
@@ -195,7 +195,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
 	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
-	
+
 	if(length(L)>0) {
 		for(i in seq_along(L)) {
 			if(inherits(L[[i]], "factor"))L[[i]]<-as.character(L[[i]])
@@ -256,7 +256,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 mvl_start_write_vector<-function(MVLHANDLE, x, expected.length=NULL, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	metadata.offset<-mvl_write_object_metadata(MVLHANDLE, x, drop.rownames=TRUE)
-	
+
 	if(inherits(x, "factor"))x<-as.character(x)
 	type<-attr(x, "MVL_TYPE", exact=TRUE)
 	if(is.null(type)) {
@@ -293,7 +293,7 @@ mvl_start_write_vector<-function(MVLHANDLE, x, expected.length=NULL, name=NULL) 
 mvl_rewrite_vector<-function(obj, offset, x) {
 	return(.Call(rewrite_vector, obj, offset, x))
 	}
-	
+
 mvl_write_string<-function(MVLHANDLE, x, metadata.offset=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
@@ -336,7 +336,7 @@ mvl_order_vectors<-function(L, indices=NULL, decreasing=FALSE, sort_function=ife
 #' @param indices  list of indices into objects to sort. If absent or NULL it is assumed to be from 1 to the length of the object.
 #' @return hash values in numeric format, with 52 valid bits. Each value is uniform between 1 and 2.
 #' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_write_hash_vectors}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -362,7 +362,7 @@ mvl_hash_vectors<-function(L, indices=NULL) {
 #' @param name if specified add a named entry to MVL file directory
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_hash_vectors}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -377,7 +377,7 @@ mvl_hash_vectors<-function(L, indices=NULL) {
 mvl_write_hash_vectors<-function(MVLHANDLE, L, name=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
-	
+
 	offset<-.Call(write_hash_vectors, unclass(MVLHANDLE)[["handle"]], L)
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
 	return(invisible(offset))
@@ -395,7 +395,7 @@ mvl_write_hash_vectors<-function(MVLHANDLE, L, name=NULL) {
 #' @param name if specified add a named entry to MVL file directory
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_hash_vectors}}, \code{\link{mvl_get_groups}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -423,7 +423,7 @@ mvl_write_groups<-function(MVLHANDLE, L, name=NULL) {
 #' @param first_indices  indices from \code{first} vector computed by \code{mvl_write_groups} 
 #' @return a vector of indices
 #' @seealso \code{\link{mvl_group}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -451,7 +451,7 @@ mvl_get_groups<-function(prev, first_indices) {
 #' @param name if specified add a named entry to MVL file directory
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_hash_vectors}}, \code{\link{mvl_get_groups}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -493,7 +493,7 @@ mvl_write_spatial_groups<-function(MVLHANDLE, L, bits, name=NULL) {
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)	
 	return(invisible(offset))
 	}
-	
+
 #' Retrieve indices of nearby rows.
 #'
 #' This function is passed the index computed by \code{mvl_write_spatial_index1} and a list of vectors, which rows are interpreted as points.
@@ -503,7 +503,7 @@ mvl_write_spatial_groups<-function(MVLHANDLE, L, bits, name=NULL) {
 #' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors. 
 #' @return a list of vectors of indices
 #' @seealso \code{\link{mvl_write_spatial_index1}}, \code{\link{mvl_index_lapply}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -519,8 +519,8 @@ mvl_write_spatial_groups<-function(MVLHANDLE, L, bits, name=NULL) {
 mvl_get_neighbors<-function(spatial_index, data_list) {
 	return(.Call(get_neighbors, spatial_index, data_list))
 	}
-	
-	
+
+
 #' Apply function to indices of nearby rows
 #'
 #' Please use generic function \code{mvl_index_lapply()} instead.
@@ -533,7 +533,7 @@ mvl_get_neighbors<-function(spatial_index, data_list) {
 #' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -551,7 +551,7 @@ mvl_neighbors_lapply<-function(spatial_index, data_list, fn) {
 	L<-.Call(neighbors_lapply, spatial_index, data_list, fn, new.env())
 	return(L)
 	}
-	
+
 #' Find matching rows
 #'
 #' This function is passed two lists of MVL vectors which are interpreted in data.frame fashion. 
@@ -564,7 +564,7 @@ mvl_neighbors_lapply<-function(spatial_index, data_list, fn) {
 #' @param indices2  list of indices into objects to sort. If absent or NULL it is assumed to be from 1 to the length of the object.
 #' @return A list of matches and match stretches
 #' @seealso \code{\link{mvl_hash_vectors}}, \code{\link{mvl_order_vectors}}, \code{\link{mvl_group}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -587,13 +587,13 @@ mvl_find_matches<-function(L1, L2, indices1=NULL, indices2=NULL) {
 #' This function groups identical rows. The result is formatted as two vectors \code{stretch_index} and \code{index}
 #' Vector \code{index} contains stretches of indices with identical rows. Vector \code{stretch_index} describes stretches as stretch_index[i] to stretch_index[i+1]-1
 #' This allows fast iteration over indices without creating excessive numbers of R objects when group sizes are small.
-#' 
+#'
 #'
 #' @param L  list of vector like MVL_OBJECTs 
 #' @param indices  list of indices into objects to group. If absent or NULL it is assumed to be from 1 to the length of the object.
 #' @return A list of groups and group stretches
 #' @seealso \code{\link{mvl_group_lapply}}, \code{\link{mvl_hash_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_order_vectors}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -620,7 +620,7 @@ mvl_group<-function(L, indices=NULL) {
 #' @param fn a function of one argument - list of indices
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -636,7 +636,7 @@ mvl_group_lapply<-function(G, fn) {
 	L<-.Call(group_lapply, mvl2R(G$stretch_index), mvl2R(G$index), fn, new.env())
 	return(L) 
 	}
-	
+
 #' Find stretches of repeated rows among vectors 
 #'
 #' This function is passed a list of vector like MVL_OBJECTs which are considered as columns in a table.
@@ -652,7 +652,7 @@ mvl_compute_repeats<-function(L) {
 	ans<-.Call(compute_repeats, L)
 	return(invisible(ans))
 	}
-	
+
 #' Compute and write extent index
 #'
 #' This function computes a hash-based index that allows to find indices of rows which hashes match query values.
@@ -707,7 +707,7 @@ mvl_write_extent_index<-function(MVLHANDLE, L, name=NULL) {
 #' @param do.hash if true hash in put values. If false use the single passed vector as hash.
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_order_vectors}}, \code{\link{mvl_write_extent_index}}, \code{\link{mvl_index_lapply}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}, \code{\link{mvl_hash_vectors}}, \code{\link{mvl_get_groups}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -731,7 +731,7 @@ mvl_write_sorted_hash_map_index<-function(MVLHANDLE, L, name=NULL, do.hash=TRUE)
 	return(invisible(offset))
 	}
 
-	
+
 #' Apply function to indices of rows with matching hashes
 #'
 #' Please use generic function \code{mvl_index_lapply()} instead.
@@ -740,7 +740,7 @@ mvl_write_sorted_hash_map_index<-function(MVLHANDLE, L, name=NULL, do.hash=TRUE)
 #' For each row, we call the function \code{fn(i, idx)}, where \code{i} gives the index of query row, and \code{idx} gives the indices of with matching hashes.
 #'
 #' 64-bit hashes have very few collisions, nevertheless the user is advised to double check that the values actually match.
-#' 
+#'
 #' The hash computation is type dependent, so \code{1} stored as an integer will produce a different hash than when stored as floating point. This function accounts for this by internally converting to types the index was generated with.
 #'
 #' @param extent_index  MVL_OBJECT computed by \code{mvl_write_extent_index()} 
@@ -748,7 +748,7 @@ mvl_write_sorted_hash_map_index<-function(MVLHANDLE, L, name=NULL, do.hash=TRUE)
 #' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_index_lapply}}, \code{\link{mvl_group}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -771,13 +771,13 @@ mvl_extent_index_lapply<-function(extent_index, data_list, fn) {
 		L<-.Call(extent_index_lapply, extent_index, data_list, fn, new.env())
 	return(L)
 	}
-	
+
 #' Index copy vector
 #'
 #' This function creates new MVL vectors and data frames by copying only rows or values specified by given indices. 
 #' The vector indices can be an R integer or numeric vector, a logical vector of the size matching to the object being copied, 
 #' or a suitable vector stored in MVL file.
-#' 
+#'
 #'
 #' @param MVLHANDLE a handle to MVL file produced by mvl_open()
 #' @param x a vector-like MVL_OBJECT or a data.frame stored in MVL file
@@ -786,7 +786,7 @@ mvl_extent_index_lapply<-function(extent_index, data_list, fn) {
 #' @param only.columns if x is MVL_OBJECT with class data.frame copy only columns specified in this character or integer vector
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_hash_vectors}}, \code{\link{mvl_find_matches}}, \code{\link{mvl_group}}, \code{\link{mvl_order_vectors}}, \code{\link{mvl_merge}}, \code{\link{mvl_write_object}}, \code{\link{mvl_fused_write_objects}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -801,7 +801,7 @@ mvl_extent_index_lapply<-function(extent_index, data_list, fn) {
 #'
 mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
-	
+
 	if(mvl_inherits(x, "data.frame")) {
 		if(is.null(only.columns)) {
 			j<-1:(dim(x)[2])
@@ -854,8 +854,8 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 	return(invisible(offset))
 	}
-	
-	
+
+
 #' Merge two MVL data frames and write the result
 #'
 #' @param MVLHANDLE a handle to MVL file produced by \code{mvl_open()}
@@ -883,12 +883,11 @@ mvl_indexed_copy<-function(MVLHANDLE, x, indices, name=NULL, only.columns=NULL) 
 #' }
 #' @export
 #'
-mvl_merge<-function(MVLHANDLE, df1, df2, name=NULL, by=NULL, by.x=by, by.y=by, suffixes=c(".x", ".y"), only.columns.x=NULL, only.columns.y=NULL)
-{
+mvl_merge<-function(MVLHANDLE, df1, df2, name=NULL, by=NULL, by.x=by, by.y=by, suffixes=c(".x", ".y"), only.columns.x=NULL, only.columns.y=NULL) {
 if(is.null(by.x) || is.null(by.y))stop("You need to specify which columns to merge using by, or by.x and by.y")
 
-L1<-lapply(by.x, function(x){return(df1[,x,ref=TRUE])})
-L2<-lapply(by.y, function(x){return(df2[,x,ref=TRUE])})
+L1<-lapply(by.x, function(x){return(df1[, x, ref=TRUE])})
+L2<-lapply(by.y, function(x){return(df2[, x, ref=TRUE])})
 
 cols1<-names(df1)
 if(!is.null(only.columns.x)) {
@@ -937,7 +936,7 @@ offset<-mvl_write_vector(MVLHANDLE, L, m)
 if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 return(invisible(offset))
 }
-	
+
 mvl_write_object_metadata1<-function(MVLHANDLE, x, drop.rownames=FALSE, dim.override=NULL, class.override=NULL, names.override=NULL, rownames.override=NULL) {
 	n<-mvl_write_string(MVLHANDLE, "MVL_LAYOUT")
 	o<-mvl_write_string(MVLHANDLE, "R")
@@ -958,7 +957,7 @@ mvl_write_object_metadata1<-function(MVLHANDLE, x, drop.rownames=FALSE, dim.over
 			else
 			o<-c(o, mvl_write_vector(MVLHANDLE, dim(x)))
 		}
-	if(!is.null(class.override) || ( !is.null(class(x)) && !(mvl_inherits(x,  c("raw", "numeric", "integer"))))) {
+	if(!is.null(class.override) || (!is.null(class(x)) && !(mvl_inherits(x,  c("raw", "numeric", "integer"))))) {
 		n<-c(n, mvl_write_string(MVLHANDLE, "class"))
 		if(!is.null(class.override))
 			o<-c(o, mvl_write_vector(MVLHANDLE, as.character(class.override)))
@@ -1035,7 +1034,7 @@ mvl_write_object_metadata<-function(MVLHANDLE, x, drop.rownames=FALSE, dim.overr
 #'
 #' @param x  any object
 #' @return character string giving object class
-#'  
+#'
 #' @export
 #'
 mvl_class<-function(x) {
@@ -1062,7 +1061,7 @@ mvl_class<-function(x) {
 #' @param clstr classes to match against
 #' @param which when TRUE return a boolean array indicating of which classes named in \code{clstr} are inherited by x. When FALSE return a single boolean indicating inheritance of any class named in \code{clstr}.
 #' @return character string giving object class
-#'  
+#'
 #' @export
 #'
 mvl_inherits<-function(x, clstr, which=FALSE) {
@@ -1072,7 +1071,7 @@ mvl_inherits<-function(x, clstr, which=FALSE) {
 	if(which)return(inh)
 		else return(any(inh))
 	}
-	
+
 #' Write R object into MVL file
 #'
 #' @param MVLHANDLE a handle to MVL file produced by mvl_open()
@@ -1081,7 +1080,7 @@ mvl_inherits<-function(x, clstr, which=FALSE) {
 #' @param drop.rownames set to TRUE to prevent rownames from being written
 #' @return an object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
 #' @seealso \code{\link{mvl_indexed_copy}}, \code{\link{mvl_merge}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -1099,7 +1098,7 @@ mvl_inherits<-function(x, clstr, which=FALSE) {
 mvl_write_object<-function(MVLHANDLE, x, name=NULL, drop.rownames=FALSE) {
 	#cat("Writing", class(x), typeof(x), "\n")
 	metadata<-mvl_write_object_metadata(MVLHANDLE, x, drop.rownames=drop.rownames)
-	
+
 	if(inherits(x, c("numeric", "character", "integer", "integer64", "factor", "raw", "array", "matrix", "logical", "MVL_OBJECT", "Date", "MVL_R_SERIALIZED"))) {
 		offset<-mvl_write_vector(MVLHANDLE, x, metadata)
 		if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
@@ -1118,16 +1117,16 @@ mvl_write_object<-function(MVLHANDLE, x, name=NULL, drop.rownames=FALSE) {
 		}
 	stop("Could not write object with class ", class(x))
 	}
-	
+
 #' Write R object in serialized form
 #'
 #' This function packages the object into a raw vector before writing it out. The raw vector is tagged with 
 #' special class that assures the object is automatically converted back to R representation when reading.
 #' Serialized objects can only be read completely.
-#' 
+#'
 #' This function can be used in rare cases when it is important to store a complete R object, but it is not
 #' important for it to be accessible by other programs, and it is not important to conserve memory or bandwidth.
-#' 
+#'
 #' @param MVLHANDLE a handle to MVL file produced by mvl_open()
 #' @param x a suitable R object (vector, array, list, data.frame) or a vector-like MVL_OBJECT
 #' @param name if specified add a named entry to MVL file directory
@@ -1147,7 +1146,7 @@ mvl_write_serialized_object<-function(MVLHANDLE, x, name=NULL) {
 	if(!is.null(name))mvl_add_directory_entries(MVLHANDLE, name, offset)
 	return(invisible(offset))
 	}
-	
+
 #' Concatenate objects and write result into MVL file. 
 #'
 #' This function can concatenate a mixture of R and MVL objects. For vectors it is the equivalent of \code{c()}. For array and matrices it works as \code{cbind()}
@@ -1158,7 +1157,7 @@ mvl_write_serialized_object<-function(MVLHANDLE, x, name=NULL) {
 #' @param name if specified add a named entry to MVL file directory
 #' @param drop.rownames set to TRUE to prevent rownames from being written
 #' @return any object of class MVL_OFFSET that describes an offset into this MVL file. MVL offsets are vectors and can be concatenated. They can be written to MVL file directly, or as part of another object such as list.
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -1171,20 +1170,19 @@ mvl_write_serialized_object<-function(MVLHANDLE, x, name=NULL) {
 #' @export
 #'
 mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
-	#cat("Writing", class(x), typeof(x), "\n")
 	if(length(L)<1)stop("No objects to concatenate")
 	if(!drop.rownames)stop("Cannot write out row names")
 	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
-	
+
 	cl<-mvl_class(L[[1]])
-		
+
 	dims<-lapply(L, dim)
 	dim1<-unlist(lapply(dims, function(x) { return(length(x)<2)}))
 	if(any(dim1) && any(!dim1))stop("Cannot concatenate: some objects have more than one dimension some not")
-	
+
 	lengths<-lapply(L, length)
 	if(is.null(dims[[1]]))dims<-lengths
-	
+
 	if(length(L)>1) {
 		kd<-length(dims[[1]])
 		if(kd>1) {
@@ -1215,7 +1213,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		dims_new<-dim(L[[1]])
 		if(!is.null(dims_new)) {
 			if(length(dims_new)>1) {
-				dims_new<-c(sum(unlist(lapply(dims, function(x){return(x[[1]])}))), dims_new[2:length(dims_new)])
+				dims_new<-c(sum(unlist(lapply(dims, function(x) {return(x[[1]])} ))), dims_new[2:length(dims_new)])
 				} else {
 				dims_new<-sum(unlist(dims))
 				}
@@ -1223,12 +1221,12 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		metadata<-mvl_write_object_metadata(MVLHANDLE, L[[1]], drop.rownames=drop.rownames, dim.override=dims_new)
 		v<-list()
 		for(i in seq_along(L[[1]])) {
-			Lcol<-lapply(L, function(x){
+			Lcol<-lapply(L, function(x) {
 				if(!inherits(x, "MVL_OBJECT")) {
 					if(inherits(x[[i]], "factor"))return(as.character(x[[i]]))
 					return(x[[i]])
 					}
-				return(x[,i,ref=TRUE]) 
+				return(x[, i, ref=TRUE])
 				})
 			v[[i]]<-mvl_fused_write_objects(MVLHANDLE, Lcol)
 			}
@@ -1240,7 +1238,7 @@ mvl_fused_write_objects<-function(MVLHANDLE, L, name=NULL, drop.rownames=TRUE) {
 		}
 	stop("Could not perform fused write of ", length(L), " objects with class ", paste(cl, collapse=" "))
 	}
-	
+
 mvl_flatten_string<-function(v) {
 	if(is.character(v))return(v)
 	return(unlist(mvl2R(v)))
@@ -1257,7 +1255,7 @@ mvl_read_metadata<-function(MVLHANDLE, metadata_offset, recurse=FALSE) {
 		}
 	return(metadata)
 	}
-	
+
 #' Return MVL object properties
 #'
 #' Provide detailed information on stored MVL object without retrieving it
@@ -1371,7 +1369,7 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 	if(inherits(vec, "MVL_OFFSET")) {
 		lengths<-.Call(read_lengths, mh[["handle"]], vec)
 		if(recurse) {
-			vec<-lapply(vec, function(x){class(x)<-"MVL_OFFSET" ; return(mvl_read_object(MVLHANDLE, x, recurse=TRUE, raw=raw))})
+			vec<-lapply(vec, function(x) {class(x)<-"MVL_OFFSET" ; return(mvl_read_object(MVLHANDLE, x, recurse=TRUE, raw=raw))} )
 		 } else {
 			Fsmall<-lengths<MVL_SMALL_LENGTH & !ref
 			vec[Fsmall]<-lapply(vec[Fsmall], function(x){class(x)<-"MVL_OFFSET" ; return(mvl_read_object(MVLHANDLE, x, recurse=FALSE, raw=raw))})
@@ -1409,9 +1407,9 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 		}
 	return(vec)
 	}
-	
+
 #' Add entries to MVL directory
-#' 
+#'
 #' Add one or more entries to MVL directory
 #'
 #' This function is used to expand MVL directory. The offsets must be created by calling \code{mvl_write_object} on the same handle.
@@ -1428,7 +1426,7 @@ mvl_add_directory_entries<-function(MVLHANDLE, tag, offsets) {
 	if(!inherits(offsets, "MVL_OFFSET"))stop("not an MVL offset")
 	return(.Call(add_directory_entries, unclass(MVLHANDLE)[["handle"]], as.character(tag), offsets))
 	}
-	
+
 #' @export
 `[.MVL_OFFSET`<-function(x, y) {
 	z<-unclass(x)[y]
@@ -1442,7 +1440,7 @@ mvl_add_directory_entries<-function(MVLHANDLE, tag, offsets) {
 	class(z)<-"MVL_OFFSET"
 	return(z)
 	}
-	
+
 # We are exporting plain function as well, so one can list its source code from command line
 #' MVL handle subscription operator
 #'
@@ -1499,9 +1497,9 @@ mvl_add_directory_entries<-function(MVLHANDLE, tag, offsets) {
 `$.MVL`<-function(MVLHANDLE, name) {
 	return(MVLHANDLE[name])
 	}
-	
+
 #' Print MVL directory
-#' 
+#'
 #' @param x handle to MVL file as created by \code{mvl_open}
 #' @return character vector of names present in the directory
 #'
@@ -1510,9 +1508,9 @@ names.MVL<-function(x) {
 	if(!inherits(x, "MVL")) stop("not an MVL object")
 	return(names(x[["directory"]]))
 	}
-	
-#' Print MVL 
-#' 
+
+#' Print MVL
+#'
 #' @param x handle to MVL file as created by \code{mvl_open}
 #' @param \ldots not used.
 #' @return invisible(MVLHANDLE)
@@ -1527,7 +1525,7 @@ print.MVL<-function(x, ...) {
 		cat("MVL(handle ", x2[["handle"]], " directory with ", length(x2[["directory"]]), " entries, [c(\"", paste0(names(x2[["directory"]])[1:MVL_SMALL_LENGTH], collapse="\", \""), "\")])\n", sep="")
 	invisible(x)
 	}
-	
+
 MVL_TYPE_NAME<-list("UINT8", "INT32", "INT64", "FLOAT", "DOUBLE")
 MVL_TYPE_NAME[[100]]<-"OFFSET64"
 MVL_TYPE_NAME[[101]]<-"CSTRING"
@@ -1543,11 +1541,11 @@ mvl_type_name<-function(x) {
 	y<-lapply(x, function(xx){tt<-unlist(MVL_TYPE_NAME[xx]) ; if(is.null(tt) || length(tt)<1)return(paste0("UNKNOWN_TYPE(", xx, ")")); return(tt)})
 	return(unlist(y))
 	}
-	
+
 #' Print MVL object
 #
 #' This is a convenience function for displaying MVL_OBJECTs.
-#' 
+#'
 #' @param x MVL_OBJECT as retrieved by subscription operators
 #' @param \ldots not used.
 #' @param small_length do not list more than this number of columns in data frames
@@ -1583,12 +1581,12 @@ print.MVL_OBJECT<-function(x, ..., small_length=10) {
 		}
 	invisible(x)
 	}
-	
-#' Verify object integrity. 
+
+#' Verify object integrity.
 #'
 #' To verify entire MVL file pass an open handle. Otherwise pass MVL_OBJECT. 
 #' Verification will fail with an error if the checksums do not match or are not available
-#' 
+#'
 #' @param x MVL handle or MVL object
 #' @return NULL
 #'
@@ -1602,15 +1600,15 @@ mvl_verify<-function(x) {
 		.Call(verify_mvl_object_checksums, x)
 		if(mvl_inherits(x, c("list", "data.frame", "MVL_INDEX")) && (length(x)>0)) {
 			for(i in seq_along(x))mvl_verify(x[[i,ref=TRUE]])
-			}			
+			}
 		return(invisible(NULL))
 		}
 	stop("Cannot verify object of class ", class(x))
 	return(invisible(NULL))
 	}
-	
+
 #' Obtain dimensions of MVL object
-#' 
+#'
 #' @param x MVL_OBJECT as retrieved by subscription operators
 #' @return object dimensions, or NULL if not present
 #'
@@ -1620,9 +1618,9 @@ dim.MVL_OBJECT<-function(x) {
 	if(is.null(x2[["metadata"]]))NULL
 	return(x2[["metadata"]][["dim"]])
 	}
-	
+
 #' Obtain length of MVL object
-#' 
+#'
 #' @param x MVL_OBJECT as retrieved by subscription operators
 #' @return object length as stored in MVL file. This is the total length of object for arrays, and number of columns for data frames.
 #'
@@ -1630,10 +1628,10 @@ dim.MVL_OBJECT<-function(x) {
 length.MVL_OBJECT<-function(x) {
 	return(unclass(x)[["length"]])
 	}
-	
-	
+
+
 #' Retrieve MVL object names
-#' 
+#'
 #' @param x MVL_OBJECT as retrieved by subscription operators
 #' @return character vector of names
 #'
@@ -1643,7 +1641,7 @@ names.MVL_OBJECT<-function(x) {
 	if(is.null(m))return(NULL)
 	return(mvl2R(m[["names"]]))
 	}
-	
+
 #' Make sure the object is fully converted to its R representation
 #'
 #' If the object is stored in MVL file, we return its pure R representation. 
@@ -1659,7 +1657,7 @@ mvl2R<-function(obj, raw=FALSE) {
 		}
 	return(obj)
 	}
-	
+
 # We are exporting plain function as well, so one can list its source code from command line
 #' MVL object subscription operator
 #'
@@ -1740,7 +1738,7 @@ mvl2R<-function(obj, raw=FALSE) {
 				rn<-mvl_flatten_string(rn[i, recurse=TRUE])
 				rownames(df)<-rn
 				} else {
-				rownames(df)<-1:(length(i))
+				rownames(df)<-seq_along(i)
 				}
 			}
 		return(df)
@@ -1810,7 +1808,7 @@ mvl2R<-function(obj, raw=FALSE) {
 				if(is.null(nn))stop("Object has no names")
 				i<-match(i, nn)
 				}
-	#		if(is.numeric(i)) 
+	#		if(is.numeric(i))
 				{
 				if(raw)
 					vec<-.Call(read_vectors_idx_raw2, obj2[["handle"]], obj2[["offset"]], i)[[1]]
@@ -1821,9 +1819,9 @@ mvl2R<-function(obj, raw=FALSE) {
 					vec<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 	
 				if(obj2[["values_fixup"]]==1 && !raw) {
-					F<-vec==255
+					FF<-vec==255
 					vec<-as.logical(vec)
-					vec[F]<-NA
+					vec[FF]<-NA
 					}
 
 				if(inherits(vec, "MVL_OFFSET")) {
@@ -1856,7 +1854,7 @@ mvl2R<-function(obj, raw=FALSE) {
 		}
 	stop("Cannot process ", obj)
 	}
-	
+
 # We are exporting plain function as well, so one can list its source code from command line
 #' MVL object subscription operator
 #'
@@ -1902,9 +1900,9 @@ mvl2R<-function(obj, raw=FALSE) {
 		vec<-.Call(read_vectors_idx3, obj2[["handle"]], obj2[["offset"]], i)[[1]]
 
 	if(obj2[["values_fixup"]]==1) {
-		F<-vec==255
+		FF<-vec==255
 		vec<-as.logical(vec)
-		vec[F]<-NA
+		vec[FF]<-NA
 		}
 
 	if(inherits(vec, "MVL_OFFSET")) {
@@ -1925,7 +1923,7 @@ mvl2R<-function(obj, raw=FALSE) {
 	
 	return(vec)
 	}
-	
+
 #' Print summary information of MVL_INDEX
 #'
 #' @param x MVL_INDEX object
@@ -1967,7 +1965,7 @@ print.MVL_INDEX<-function(x, ...) {
 	cat("MVL_INDEX(unknown index type)\n")
 	return(invisible(obj))
 	}
-	
+
 #' Apply function to indices of nearby rows
 #'
 #' This function is passed the index computed by \code{mvl_write_spatial_index1} or \code{mvl_write_extent_index} and a list of vectors, which are interpreted in a data frame fashion, or an R data.frame.
@@ -1988,7 +1986,7 @@ print.MVL_INDEX<-function(x, ...) {
 #' 		     The first column gives indices into the query rows, the second column gives indices of matches and the third column describes stretches of repeated indices in the first column.
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
-#'  
+#'
 #' @examples
 #' \dontrun{
 #' Mtmp<-mvl_open("tmp_a.mvl", append=TRUE, create=TRUE)
@@ -2032,7 +2030,7 @@ mvl_index_lapply<-function(index, data_list, fn) {
 		}
 	stop("Unrecognized index of type ", index_type)
 	}
-	
-.onUnload <- function (libpath) {
+
+.onUnload <- function(libpath) {
   library.dynam.unload("RMVL", libpath)
 }
