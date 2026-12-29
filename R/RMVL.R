@@ -1,5 +1,7 @@
+#' @useDynLib RMVL, .registration=TRUE
 
-#' @useDynLib RMVL , .registration = TRUE
+# For some reason this does not work, package installation fails with complaint about TRUE interpreting it as a symbol assigned to .forceSymbols
+# , .forceSymbols=TRUE
 
 MVL_SMALL_LENGTH<-1024
 
