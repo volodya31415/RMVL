@@ -206,10 +206,10 @@ mvl_recompute_named_list_hash(ctx->cached_strings);
 
 ctx->flags=0;
 
-ctx->tmp_buf1_size=1024*1024;
-ctx->tmp_buf2_size=1024*1024;
-ctx->tmp_buf1=do_malloc(ctx->tmp_buf1_size, sizeof(*ctx->tmp_buf1));
-ctx->tmp_buf2=do_malloc(ctx->tmp_buf2_size, sizeof(*ctx->tmp_buf2));
+ctx->tmp_buf1_size=0;
+ctx->tmp_buf2_size=0;
+ctx->tmp_buf1=NULL;
+ctx->tmp_buf2=NULL;
 
 #if HAVE_POSIX_FALLOCATE
 ctx->flags|=LIBMVL_CTX_FLAG_HAVE_POSIX_FALLOCATE;
@@ -1105,6 +1105,11 @@ if((long long int)offset<0) {
 	mvl_set_error(ctx, LIBMVL_ERR_FTELL);
 	}
 
+if(ctx->tmp_buf1_size<(1024*1024)) {
+	free(ctx->tmp_buf1);
+	ctx->tmp_buf1_size=1024*1024;
+	ctx->tmp_buf1=do_malloc(ctx->tmp_buf1_size, sizeof(ctx->tmp_buf1));
+	}
 
 LIBMVL_OFFSET64 buf_free=0;
 LIBMVL_OFFSET64 buf_size=ctx->tmp_buf1_size;
