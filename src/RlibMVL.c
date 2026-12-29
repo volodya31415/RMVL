@@ -2053,8 +2053,7 @@ LIBMVL_OFFSET64 *moffset=(LIBMVL_OFFSET64 *)&dmoffset;
 
 LIBMVL_OFFSET64 offset, expected_length;
 double *doffset=(double *)&offset;
-const char *ch, **strvec2;
-LIBMVL_OFFSET64 *strvec;
+const char *ch;
 long long *idata;
 float *fdata;
 unsigned char *bdata;
@@ -2239,8 +2238,8 @@ switch(type) {
 		offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, expected_length, xlength(data), REAL(data), *moffset);
 		break;
 #if 0
-	case 10000:
-		strvec=calloc(xlength(data), sizeof(*strvec));
+	case 10000: {
+		LIBMVL_OFFSET64 * strvec=calloc(xlength(data), sizeof(*strvec));
 		if(strvec==NULL) {
 			error("Out of memory");
 			return(R_NilValue);
@@ -2253,6 +2252,7 @@ switch(type) {
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), strvec, *moffset);
 		free(strvec);
 		break;
+		}
 #else
 	case 10000:
 		error("Rewriting packed lists is not supported");
@@ -2316,8 +2316,7 @@ long i;
 int idx, type;
 
 LIBMVL_OFFSET64 data_offset, Nelements, chunk_offset;
-const char *ch, **strvec2;
-LIBMVL_OFFSET64 *strvec;
+const char *ch;
 long long *idata;
 float *fdata;
 unsigned char *bdata;
@@ -2537,20 +2536,21 @@ switch(type) {
 		mvl_rewrite_vector(libraries[idx].ctx, type, data_offset, chunk_offset, xlength(data), REAL(data));
 		break;
 #if 0
-	case 10000:
-		strvec=calloc(xlength(data), sizeof(*strvec));
+	case 10000: {
+		LIBMVL_OFFSET64 *strvec=calloc(xlength(data), sizeof(*strvec));
 		if(strvec==NULL) {
 			error("Out of memory");
 			return(R_NilValue);
 			}
 		for(i=0;i<xlength(data);i++) {
-			SXP v0=STRING_ELT(data, i);
+			SEXP v0=STRING_ELT(data, i);
 			ch=CHAR(v0);
 			strvec[i]=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_CSTRING, xlength(v0), ch, 0);
 			}
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), strvec, *moffset);
 		free(strvec);
 		break;
+		}
 #else
 		/* Rewriting packed lists is not supported */
 // 	case 10000:
@@ -2752,7 +2752,7 @@ for(k=0;k<xlength(data_list);k++) {
 						LIBMVL_OFFSET64 nlevels=mvl_vector_nentries(levels);
 						
 						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint8(vec)[i];
+							code=codes[i];
 							if(!code || code>nlevels) {
 								char_total_length+=MVL_NA_STRING_LENGTH;
 								continue;
@@ -2777,7 +2777,7 @@ for(k=0;k<xlength(data_list);k++) {
 						LIBMVL_OFFSET64 nlevels=mvl_vector_nentries(levels);
 						
 						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint16(vec)[i];
+							code=codes[i];
 							if(!code || code>nlevels) {
 								char_total_length+=MVL_NA_STRING_LENGTH;
 								continue;
@@ -2802,7 +2802,7 @@ for(k=0;k<xlength(data_list);k++) {
 						LIBMVL_OFFSET64 nlevels=mvl_vector_nentries(levels);
 						
 						for(LIBMVL_OFFSET64 i=0;i<mvl_vector_length(vec);i++) {
-							code=mvl_vector_data_uint32(vec)[i];
+							code=codes[i];
 							if(!code || code>nlevels) {
 								char_total_length+=MVL_NA_STRING_LENGTH;
 								continue;
@@ -2921,8 +2921,6 @@ switch(type) {
 					case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
 						LIBMVL_VECTOR *levels;
 						LIBMVL_OFFSET64 levels_offset, nlevels;
-						unsigned int code;
-						int err;
 										
 						levels_offset=mvl_vector_enum_levels(vec);
 
@@ -3123,7 +3121,7 @@ for(k=0;k<xlength(data_list);k++) {
 						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
-								code=mvl_vector_data_uint8(vec)[i+j];
+								code=codes[i+j];
 								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
@@ -3200,7 +3198,7 @@ for(k=0;k<xlength(data_list);k++) {
 						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
-								code=mvl_vector_data_uint16(vec)[i+j];
+								code=codes[i+j];
 								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
@@ -3277,7 +3275,7 @@ for(k=0;k<xlength(data_list);k++) {
 						
 						for(j=0;j<nentries;j+=REWRITE_BUF_SIZE) {
 							for(i=0;i+j<nentries && i<REWRITE_BUF_SIZE;i++) {
-								code=mvl_vector_data_uint32(vec)[i+j];
+								code=codes[i+j];
 								LIBMVL_OFFSET64 len;
 								if(!code || code>nlevels) {
 									ch=MVL_NA_STRING;
