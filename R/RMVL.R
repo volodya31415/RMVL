@@ -1958,12 +1958,12 @@ print.MVL_INDEX<-function(x, ...) {
 #' For an index created with \code{mvl_write_extent_index} or \code{mvl_write_sorted_hash_map_index} we return the indices of rows with matching hashes. Even though 64-bit hashes produce very few collisions, it is recommended to apply additional cut to ensure that only the exactly matching rows are returned.
 #' Indices marked with flag POSITION_EXACT do not need this check.
 #'
-#' @param index  MVL_OBJECT computed by \code{mvl_write_spatial_index1} or \code{mvl_write_extent_index}
+#' @param index  MVL_OBJECT computed by \code{mvl_write_spatial_index1}, \code{mvl_write_extent_index} or \code{mvl_write_sorted_hash_map_index}
 #' @param data_list  a list of vectors of equal length. They can be MVL_OBJECTs or R vectors, or a data.frame.
 #' 	             When this parameter is missing some indices support scanning through groups of the entire index.
-#' @param fn a function of two arguments - and index into \code{data_list} and a corresponding list of indices.
-#'                   When this parameter is missing some indices support returning a list of three columns describing matches in the same manner as \code{mvl_find_matches}
+#' @param fn a function of two arguments - an index into \code{data_list} and a corresponding list of indices.
 #' 		     The first column gives indices into the query rows, the second column gives indices of matches and the third column describes stretches of repeated indices in the first column.
+#'                   When this parameter is missing \code{mvl_index_lapply} returns a list of three columns describing matches in the same manner as \code{mvl_find_matches}
 #' @return a list of results of function \code{fn}
 #' @seealso \code{\link{mvl_group}}
 #'
@@ -1973,12 +1973,12 @@ print.MVL_INDEX<-function(x, ...) {
 #' mvl_write_object(Mtmp, data.frame(x=runif(100), y=1:100), "df1")
 #' Mtmp<-mvl_remap(Mtmp)
 #' mvl_write_spatial_index1(Mtmp, list(Mtmp$df1[,"x",ref=TRUE], Mtmp$df1[,"y", ref=TRUE]),
-#'                                                                c(2, 3), "df1_sp_groups")
+#'                                                                c(2, 3), "df1_spatial_index")
 #' Mtmp<-mvl_remap(Mtmp)
-#' mvl_index_lapply(Mtmp["df1_sp_groups", ref=TRUE], list(c(0.5, 0.6), c(2, 3)),
+#' mvl_index_lapply(Mtmp["df1_spatial_index", ref=TRUE], list(c(0.5, 0.6), c(2, 3)),
 #'                                            function(i, idx) { return(list(i, idx))})
 #'
-#' mvl_index_lapply(Mtmp["df1_sp_groups", ref=TRUE], list(c(0.5, 0.6), c(2, 3)))
+#' mvl_index_lapply(Mtmp["df1_spatial_index", ref=TRUE], list(c(0.5, 0.6), c(2, 3)))
 #' }
 #' @export
 #'
@@ -2000,9 +2000,9 @@ mvl_index_lapply<-function(index, data_list, fn) {
 			stop("Spatial index1 does not support full index scan")
 			else
 		if(missing(fn))
-			stop("Spatial index1 does not support returning matches")
+			L<-.Call(neighbors_matches, index, data_list)
 			else
-		L<-.Call(neighbors_lapply, index, data_list, fn, new.env())
+			L<-.Call(neighbors_lapply, index, data_list, fn, new.env())
 		return(L)
 		} else
 	if(index_type==3) {
