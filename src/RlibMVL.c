@@ -1784,17 +1784,22 @@ switch(TYPEOF(data)) {
 		if(type<0)
 			type=10004;
 			else 
-		if(!(type==10004 || type==10000 || type==10001 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+		if(!(type==10004 
+			|| type==10000 
+			|| type==10001 
+			|| type==LIBMVL_VECTOR_UINT8
+			|| (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 			error("STRSXP is not compatible with type %d", type);
 			return(R_NilValue);
 			}
 		break;
 	case INTSXP:
-		if(type<0 || type==LIBMVL_VECTOR_UINT8)
+		if(type<0)
 			type=LIBMVL_VECTOR_INT32;
 			else
 		if(!(type==LIBMVL_VECTOR_INT32 || 
 			type==LIBMVL_VECTOR_INT64 ||
+			type==LIBMVL_VECTOR_UINT8 ||
 			type==LIBMVL_VECTOR_DOUBLE
 			)) {
 			error("INTSXP is not compatible with type %d", type);
@@ -1806,12 +1811,13 @@ switch(TYPEOF(data)) {
 			if(Rf_inherits(data, "MVL_OFFSET"))type=LIBMVL_VECTOR_OFFSET64;
 				else
 			if(Rf_inherits(data, "integer64"))type=10002;
-			}
-		if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
-			type=LIBMVL_VECTOR_DOUBLE;
-			else
+				else
+				type=LIBMVL_VECTOR_DOUBLE;
+			} else
 		if(!(type==LIBMVL_VECTOR_INT64
-		 	|| type==LIBMVL_VECTOR_DOUBLE
+			|| type==LIBMVL_VECTOR_INT32
+			|| type==LIBMVL_VECTOR_UINT8
+			|| type==LIBMVL_VECTOR_DOUBLE
 			|| type==10002
 			|| type==LIBMVL_VECTOR_OFFSET64
 			)) {
@@ -1823,11 +1829,7 @@ switch(TYPEOF(data)) {
 		if(type<0)
 			type=LIBMVL_VECTOR_UINT8;
 			else
-		if(!(type==LIBMVL_VECTOR_INT64 || 
-			type==LIBMVL_VECTOR_INT32 ||
-			type==LIBMVL_VECTOR_UINT8 ||
-			type==LIBMVL_VECTOR_DOUBLE
-			)) {
+		if(!(type==LIBMVL_VECTOR_UINT8)) {
 			error("LGLSXP is not compatible with type %d", type);
 			return(R_NilValue);					
 			}
@@ -1838,6 +1840,7 @@ switch(TYPEOF(data)) {
 			else
 		if(!(type==LIBMVL_VECTOR_INT64 || 
 			type==LIBMVL_VECTOR_INT32 ||
+			type==LIBMVL_VECTOR_UINT8 ||
 			type==LIBMVL_VECTOR_DOUBLE
 			)) {
 			error("RAWSXP is not compatible with type %d", type);
@@ -1849,6 +1852,13 @@ switch(TYPEOF(data)) {
 		LIBMVL_OFFSET64 data_offset;
 		decode_mvl_object(data, &data_idx, &data_offset);
 		LIBMVL_VECTOR *vec=get_mvl_vector(data_idx, data_offset);
+		if(vec==NULL) {
+			if(!Rf_inherits(data, "MVL_OBJECT"))
+				error("Cannot write ordinary lists");
+				else
+				error("Invalid MVL_OBJECT");
+			return(R_NilValue);			
+			}
 
 		if(type<0) {
 			type=mvl_vector_type(vec);
@@ -1995,10 +2005,15 @@ switch(type) {
 		break;
 	case LIBMVL_VECTOR_INT64:
 		switch(TYPEOF(data)) {
-			case RAWSXP:
+			case RAWSXP: {
 //				Rprintf("Writing INT64 from RAW input length %lld output length %lld\n", xlength(data), xlength(data)/8);
-				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT64, xlength(data)/8, RAW(data), *moffset);
+ 				LIBMVL_OFFSET64 NN=xlength(data);
+     				if(NN & 0x7) {
+         				error("While writing integer64: raw vector length is not divisible by 8");
+         				}
+				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT64, NN>>3, RAW(data), *moffset);
 				break;
+				}
 			case REALSXP:
 				idata=calloc(xlength(data), sizeof(*idata));
 				if(idata==NULL) {
