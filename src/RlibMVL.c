@@ -5907,8 +5907,9 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
+LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
-	if(ball_size>(1LLU<<62)) {
+	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
 		error("Too many bits: %d", Nbits);
 		return(R_NilValue);		
@@ -6152,8 +6153,9 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
+LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
-	if(ball_size>(1LLU<<62)) {
+	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
 		error("Too many bits: %d", Nbits);
 		return(R_NilValue);		
@@ -6419,8 +6421,9 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
+LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
-	if(ball_size>(1LLU<<62)) {
+	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
 		error("Too many bits: %d", Nbits);
 		return(R_NilValue);		
