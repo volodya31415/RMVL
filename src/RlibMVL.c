@@ -1740,6 +1740,7 @@ double *pd;
 int *pi;
 
 SEXP ans, class;
+LIBMVL_NAMED_LIST *cache=NULL;
 
 if(length(idx0)!=1 || TYPEOF(idx0)!=INTSXP) {
 	error("write_vector first argument must be a single integer");
@@ -1763,11 +1764,165 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	return(R_NilValue);
 	}
 
-if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
-	error("write_vector second argument must be a single integer");
-	return(R_NilValue);
+if(length(type0)<1) {
+	type=-1;
+	} else {
+	if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
+		error("write_vector second argument must be a single integer or NULL");
+		return(R_NilValue);
+		}
+	type=INTEGER(type0)[0];
+	if(type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32)
+		type=10004;
 	}
-type=INTEGER(type0)[0];
+
+offset=LIBMVL_NULL_OFFSET;
+
+if(type<0) {
+	/* Determine type automatically */
+	switch(TYPEOF(data)) {
+		case STRSXP:
+			if(type<0)
+				type=10004;
+				else 
+			if(!(type==10004 || type==10000 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+				UNPROTECT(1);
+				error("STRSXP of item %lld is not compatible with type %d", i, type);
+				return(R_NilValue);
+				}
+			break;
+		case INTSXP:
+			if(type<0 || type==LIBMVL_VECTOR_UINT8)
+				type=LIBMVL_VECTOR_INT32;
+				else
+			if(!(type==LIBMVL_VECTOR_INT32 || 
+				type==LIBMVL_VECTOR_INT64 ||
+				type==LIBMVL_VECTOR_DOUBLE
+				)) {
+				UNPROTECT(1);
+				error("INTSXP of item %lld is not compatible with type %d", i, type);
+				return(R_NilValue);					
+				}
+			break;
+		case REALSXP:
+			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
+				type=LIBMVL_VECTOR_DOUBLE;
+				else
+			if(!(type==LIBMVL_VECTOR_INT64 ||
+				type==LIBMVL_VECTOR_DOUBLE
+				)) {
+				UNPROTECT(1);
+				error("REALSXP of item %lld is not compatible with type %d", i, type);
+				return(R_NilValue);					
+				}
+			break;
+		case LGLSXP:
+			if(type<0)
+				type=LIBMVL_VECTOR_UINT8;
+				else
+			if(!(type==LIBMVL_VECTOR_INT64 || 
+				type==LIBMVL_VECTOR_INT32 ||
+				type==LIBMVL_VECTOR_UINT8 ||
+				type==LIBMVL_VECTOR_DOUBLE
+				)) {
+				UNPROTECT(1);
+				error("LGLSXP of item %lld is not compatible with type %d", i, type);
+				return(R_NilValue);					
+				}
+			break;
+		case RAWSXP:
+			if(type<0)
+				type=LIBMVL_VECTOR_UINT8;
+				else
+			if(!(type==LIBMVL_VECTOR_INT64 || 
+				type==LIBMVL_VECTOR_INT32 ||
+				type==LIBMVL_VECTOR_DOUBLE
+				)) {
+				UNPROTECT(1);
+				error("RAWSXP of item %lld is not compatible with type %d", i, type);
+				return(R_NilValue);					
+				}
+			break;
+		case VECSXP: {
+			int data_idx;
+			LIBMVL_OFFSET64 data_offset;
+			decode_mvl_object(data, &data_idx, &data_offset);
+			LIBMVL_VECTOR *vec=get_mvl_vector(data_idx, data_offset);
+
+			if(type<0) {
+				type=mvl_vector_type(vec);
+				switch(type) {
+					case LIBMVL_PACKED_LIST64:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+						type=10004;
+						break;
+					default:
+						break;
+					}
+				} else
+			if(type!=mvl_vector_type(vec)) {
+			switch(mvl_vector_type(vec)) {
+				case LIBMVL_VECTOR_UINT8:
+					UNPROTECT(1);
+					error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+					return(R_NilValue);					
+					break;
+				case LIBMVL_VECTOR_INT32:
+					if(!(type==LIBMVL_VECTOR_DOUBLE || type==LIBMVL_VECTOR_INT64)) {
+						UNPROTECT(1);
+						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						return(R_NilValue);					
+						}
+					break;
+				case LIBMVL_VECTOR_FLOAT:
+					if(!(type==LIBMVL_VECTOR_DOUBLE)) {
+						UNPROTECT(1);
+						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						return(R_NilValue);					
+						}
+					break;
+				case LIBMVL_PACKED_LIST64:
+				case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+				case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+				case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+				case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+				case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+					if(!(type==10000 || type==10004 || type==LIBMVL_PACKED_LIST64 ||
+						(type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+						UNPROTECT(1);
+						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						return(R_NilValue);					
+						}
+					break;
+				default:
+					UNPROTECT(1);
+					error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+					return(R_NilValue);					
+					break;
+				}
+			}
+
+			break;
+			}
+		default: 
+			UNPROTECT(1);
+			error("Unrecognized type=%d of item %lld", TYPEOF(data), i);
+			return(R_NilValue);				
+			
+		}
+	}
+
+if(type==10004) {
+	cache=is_enum_vector_optimal(1, &data, 0, NULL, NULL);
+
+	if(cache==NULL)type=10000;
+		else mvl_sort_named_list(cache);	
+	}
+
 
 libraries[idx].modified=1;
 
@@ -1819,6 +1974,7 @@ switch(type) {
 				break;
 			case STRSXP:
 				if(xlength(data)!=1) {
+					if(cache!=NULL)mvl_free_named_list(cache);
 					error("Can only convert a single string to UINT8");
 					return(R_NilValue);
 					}
@@ -1834,6 +1990,7 @@ switch(type) {
 					}
 				break;
 			default:
+				if(cache!=NULL)mvl_free_named_list(cache);
 				error("Cannot convert R type %d to UINT8", TYPEOF(data));
 				return(R_NilValue);
 				break;
@@ -1901,6 +2058,7 @@ switch(type) {
 	case 10000:
 		strvec=calloc(xlength(data), sizeof(*strvec));
 		if(strvec==NULL) {
+			if(cache!=NULL)mvl_free_named_list(cache);
 			error("Out of memory");
 			return(R_NilValue);
 			}
@@ -1919,6 +2077,7 @@ switch(type) {
 		if(strvec2==NULL || strlen2==NULL) {
 			free(strvec2);
 			free(strlen2);
+			if(cache!=NULL)mvl_free_named_list(cache);
 			error("Out of memory");
 			return(R_NilValue);
 			}
@@ -1939,6 +2098,7 @@ switch(type) {
 #endif
 	case 10001:
 		if(length(data)!=1) {
+			if(cache!=NULL)mvl_free_named_list(cache);
 			error("data has to be length 1 string vector");
 			return(R_NilValue);
 			}
@@ -1960,13 +2120,16 @@ switch(type) {
 				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT64, xlength(data), idata, *moffset);
 				break;
 			default:
+				if(cache!=NULL)mvl_free_named_list(cache);
 				error("can only write double to INT64 with type 10002");
 				return(R_NilValue);
 			}
 		break;
 	case 10003: /* Array of pointers to strings, with strings hashed to reduced space requirements */
 		{
-		LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
+		
+		if(cache==NULL)	
+			cache=mvl_create_named_list(100);
 		if(cache==NULL) {
 			error("Out of memory");
 			return(R_NilValue);
@@ -2005,35 +2168,6 @@ switch(type) {
 		}
 	case 10004:
 		{
-		LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
-		if(cache==NULL) {
-			error("Out of memory");
-			return(R_NilValue);
-			}
-		mvl_recompute_named_list_hash(cache);
-
-		/* Compute levels */
-		for(i=0;i<xlength(data);i++) {
-			SEXP sch=STRING_ELT(data, i);
-			long long len;
-			if(sch==NA_STRING) {
-				continue;
-				} else {
-				ch=CHAR(sch);
-				len=xlength(sch);
-				}
-			if(mvl_find_list_entry(cache, len, ch))continue;
-			mvl_add_list_entry(cache, len, ch, 1);
-			}
-
-		if(cache->free>=(1LL<<32)) {
-			mvl_free_named_list(cache);
-			error("Too many string levels");
-			return(R_NilValue);			
-			}
-
-		mvl_sort_named_list(cache);
-
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
 
 		int enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT8;
@@ -2118,6 +2252,7 @@ switch(type) {
 				break;
 				}
 			default:
+				if(cache!=NULL)mvl_free_named_list(cache);
 				error("Internal error write_vector(), line %d", __LINE__);
 				return(R_NilValue);
 				break;
@@ -2137,14 +2272,18 @@ switch(type) {
 		offset=mvl_write_vector_vh(libraries[idx].ctx, (LIBMVL_VECTOR_HEADER *)&vh, strvec);
 
 		mvl_free_named_list(cache);
+		cache=NULL;
 		free(strvec);
 		
 		break;
 		}
 	default:
+		if(cache!=NULL)mvl_free_named_list(cache);
 		error("write_vector: unknown type %d", type);
 		return(R_NilValue);
 	}
+if(cache!=NULL)mvl_free_named_list(cache);
+	
 ans=PROTECT(allocVector(REALSXP, 1));
 REAL(ans)[0]=*doffset;
 

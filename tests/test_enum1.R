@@ -10,11 +10,11 @@ v<-as.character((1:1.06e6) %% 1550)
 attr(v, "MVL_TYPE")<-10004
 mvl_write_object(M, v, name="v")
 
-x<-as.character(1:10)
+x<-as.character((1:1024) %% 3)
 attr(x, "MVL_TYPE")<-10004
 mvl_write_object(M, x, name="x")
 
-y<-as.character(11:1024)
+y<-as.character((11:71024) %% 257)
 attr(y, "MVL_TYPE")<-10004
 mvl_write_object(M, y, name="y")
 
@@ -43,9 +43,9 @@ print(M["x"])
 print(M["x", ref=TRUE][2:4])
 
 
-print(mvl_hash_vectors(list(M["x", ref=TRUE])))
+print(mvl_hash_vectors(list(M["x", ref=TRUE]))[1:10])
 
-print(mvl_order_vectors(list(M["x", ref=TRUE]), decreasing=TRUE))
+print(mvl_order_vectors(list(M["y", ref=TRUE]), decreasing=TRUE)[1:10])
 
 M2<-mvl_open("test2.mvl", append=TRUE, create=TRUE)
 
@@ -95,13 +95,13 @@ M2<-mvl_open("test2.mvl")
 
 print(M2["xy1", ref=TRUE])
 
-print(M2$xy1[2:20])
-print(M2$yx1[2:20])
-print(M2$xyz1[2:20])
+print(M2$xy1[2:10])
+print(M2$yx1[2:10])
+print(M2$xyz1[2:10])
 print(M2$zyx1)
-print(M2$zyx1[2:20])
-print(M2$wxyz1[2:20])
-print(M2$xyzw1[2:20])
+print(M2$zyx1[2:10])
+print(M2$wxyz1[2:10])
+print(M2$xyzw1[2:10])
 
 LL<-unlist(mvl_index_lapply(M2$index_y1, list(y), function(i, j) { return(sum(M$y[j]!=y[i])) }))
 if(any(LL>0))print(LL)
