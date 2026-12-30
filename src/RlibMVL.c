@@ -3039,6 +3039,14 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 			decode_mvl_object(data, &data_idx, &data_offset);
 			vec=get_mvl_vector(data_idx, data_offset);
 
+			if(vec==NULL) {
+				if(!Rf_inherits(data, "MVL_OBJECT"))
+					error("Cannot write ordinary lists");
+					else
+					error("Invalid MVL_OBJECT");
+				return(R_NilValue);				
+				}
+
 			if(type<0) {
 				type=mvl_vector_type(vec);
 				switch(type) {
@@ -3193,7 +3201,12 @@ for(k=0;k<xlength(data_list);k++) {
 	
 	if(TYPEOF(data)!=VECSXP) {
 		if(TYPEOF(data)==RAWSXP) {
-			total_length+=xlength(data)/mvl_element_size(type);
+			LIBMVL_OFFSET64 NN=xlength(data);
+			if(NN % mvl_element_size(type)) {
+				UNPROTECT(1);
+				error("Raw vector length needs to be divisible by %d to suit type %d", mvl_element_size(type), type);
+				}
+			total_length+=NN/mvl_element_size(type);
 			UNPROTECT(1);
 			continue;			
 			} else {
@@ -3314,7 +3327,7 @@ for(k=0;k<xlength(data_list);k++) {
 				break;
 			case 10003: /* list of strings */
 				if(mvl_vector_type(vec)!=LIBMVL_VECTOR_OFFSET64) {
-					mvl_free_named_list(cache);
+					if(cache!=NULL)mvl_free_named_list(cache);
 					error("Cannot convert MVL object to list of strings");
 					return(R_NilValue);
 					}
@@ -3354,6 +3367,12 @@ for(k=0;k<xlength(data_list);k++) {
 switch(type) {
 	case 10000:
 		char_offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_total_length, 0, NULL, LIBMVL_NO_METADATA);
+		if(char_offset==LIBMVL_NULL_OFFSET) {
+			if(cache!=NULL)mvl_free_named_list(cache);
+			error("Cannot start vector");
+			return(R_NilValue);
+			}
+		
 		char_offset+=sizeof(LIBMVL_VECTOR_HEADER);
 		total_length++;
 		offset=mvl_start_write_vector(libraries[idx].ctx, LIBMVL_PACKED_LIST64, total_length, 1, &char_offset, *moffset);
@@ -3386,6 +3405,12 @@ switch(type) {
 			}
 		
 		LIBMVL_OFFSET64 levels_offset=mvl_write_packed_list(libraries[idx].ctx, cache->free, cache->tag_length, cache->tag, 0);
+		if(levels_offset==LIBMVL_NULL_OFFSET) {
+			free(code_map);
+			if(cache!=NULL)mvl_free_named_list(cache);
+			error("Cannot start vector");
+			return(R_NilValue);
+			}
 		
 		enum_type=LIBMVL_VECTOR_ENUM_STRING_UINT8;
                 
@@ -3444,12 +3469,13 @@ for(k=0;k<xlength(data_list);k++) {
 			case 10000:
 				switch(mvl_vector_type(vec)) {
 					case LIBMVL_PACKED_LIST64: {
-						pc=sizeof(LIBMVL_VECTOR_HEADER)+(unsigned char *)get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER));
+						pc=(unsigned char *)get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER));
 						if(pc==NULL) {
 							UNPROTECT(1);
 							error("Invalid packed list");
 							return(R_NilValue);
 							}
+						pc+=sizeof(LIBMVL_VECTOR_HEADER);
 						mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, char_offset-sizeof(LIBMVL_VECTOR_HEADER), char_idx, mvl_vector_data_offset(vec)[mvl_vector_length(vec)-1]-mvl_vector_data_offset(vec)[0], pc);
 						//Rprintf("s# %ld %ld\n", vec_idx, char_idx);
 		
@@ -4083,8 +4109,34 @@ for(k=0;k<xlength(data_list);k++) {
 			free(fdata);
 			break;
 		case LIBMVL_VECTOR_DOUBLE:
-			mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, offset, vec_idx, xlength(data), REAL(data));
-			vec_idx+=xlength(data);
+			switch(TYPEOF(data)) {
+				case REALSXP:
+					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, offset, vec_idx, xlength(data), REAL(data));
+					vec_idx+=xlength(data);
+					break;
+				case INTSXP: {
+					LIBMVL_OFFSET64 NN=xlength(data);
+					double *pdata=calloc(NN, sizeof(*pdata));
+					if(pdata==NULL) {
+						UNPROTECT(1);
+						error("Out of memory");
+						return(R_NilValue);
+						}
+					pi=INTEGER(data);
+					for(i=0;i<NN;i++)
+						if(pi[i]==NA_INTEGER)
+							pdata[i]=NAN;
+							else
+							pdata[i]=pi[i];
+					offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, NN, pdata, *moffset);
+					free(pdata);
+					break;
+					}
+				default:
+					UNPROTECT(1);
+					error("LIBMVL_VECTOR_DOUBLE type is not compatible with R vector of type %d", TYPEOF(data));
+					return(R_NilValue);			
+				}
 			break;
 		case LIBMVL_VECTOR_OFFSET64:
 			mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, offset, vec_idx, xlength(data), REAL(data));
