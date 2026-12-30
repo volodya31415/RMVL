@@ -455,7 +455,7 @@ sofs=PROTECT(VECTOR_ELT_STR(obj, "offset"));
 if(sidx!=R_NilValue && length(sidx)==1 && TYPEOF(sidx)==INTSXP)*idx=INTEGER(sidx)[0];
 
 if(*idx>=libraries_free)*idx=-1;
-if(libraries[*idx].ctx==NULL)*idx=-1;
+if((*idx)>=0 && libraries[*idx].ctx==NULL)*idx=-1;
 
 if((*idx)>=0 && sofs!=R_NilValue && length(sofs)==1 && TYPEOF(sofs)==REALSXP) {
 	doffset=REAL(sofs)[0];
@@ -1722,7 +1722,7 @@ return(ans);
 
 SEXP write_vector(SEXP idx0, SEXP type0, SEXP data, SEXP metadata_offset)
 {
-long i;
+LIBMVL_OFFSET64 i;
 int idx, type;
 double dmoffset;
 LIBMVL_OFFSET64 *moffset=(LIBMVL_OFFSET64 *)&dmoffset;
@@ -1799,8 +1799,7 @@ switch(TYPEOF(data)) {
 			else
 		if(!(type==LIBMVL_VECTOR_INT32 || 
 			type==LIBMVL_VECTOR_INT64 ||
-			type==LIBMVL_VECTOR_UINT8 ||
-			type==LIBMVL_VECTOR_DOUBLE
+			type==LIBMVL_VECTOR_UINT8
 			)) {
 			error("INTSXP is not compatible with type %d", type);
 			return(R_NilValue);					
@@ -1817,6 +1816,7 @@ switch(TYPEOF(data)) {
 		if(!(type==LIBMVL_VECTOR_INT64
 			|| type==LIBMVL_VECTOR_INT32
 			|| type==LIBMVL_VECTOR_UINT8
+			|| type==LIBMVL_VECTOR_FLOAT
 			|| type==LIBMVL_VECTOR_DOUBLE
 			|| type==10002
 			|| type==LIBMVL_VECTOR_OFFSET64
@@ -1839,9 +1839,7 @@ switch(TYPEOF(data)) {
 			type=LIBMVL_VECTOR_UINT8;
 			else
 		if(!(type==LIBMVL_VECTOR_INT64 || 
-			type==LIBMVL_VECTOR_INT32 ||
-			type==LIBMVL_VECTOR_UINT8 ||
-			type==LIBMVL_VECTOR_DOUBLE
+			type==LIBMVL_VECTOR_UINT8
 			)) {
 			error("RAWSXP is not compatible with type %d", type);
 			return(R_NilValue);					
@@ -1930,7 +1928,7 @@ if(type==10004) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1) {
+if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
 	*moffset=0;
 	} else {
 	dmoffset=REAL(metadata_offset)[0];
@@ -2058,7 +2056,32 @@ switch(type) {
 		free(fdata);
 		break;
 	case LIBMVL_VECTOR_DOUBLE:
-		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, xlength(data), REAL(data), *moffset);
+		switch(TYPEOF(data)) {
+			case REALSXP:
+				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, xlength(data), REAL(data), *moffset);
+				break;
+			case INTSXP: {
+				LIBMVL_OFFSET64 NN=xlength(data);
+				double *pdata=calloc(NN, sizeof(*pdata));
+				if(pdata==NULL) {
+					error("Out of memory");
+					return(R_NilValue);
+					}
+				pi=INTEGER(data);
+				for(i=0;i<NN;i++)
+					if(pi[i]==NA_INTEGER)
+						pdata[i]=NAN;
+						else
+						pdata[i]=pi[i];
+				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, NN, pdata, *moffset);
+				free(pdata);
+				break;
+				}
+			default:
+				error("LIBMVL_VECTOR_DOUBLE type is not compatible with R vector of type %d", TYPEOF(data));
+				return(R_NilValue);
+				break;
+			}
 		break;
 	case LIBMVL_VECTOR_OFFSET64:
 		offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_OFFSET64, xlength(data), REAL(data), *moffset);
@@ -2374,7 +2397,7 @@ switch(TYPEOF(expected_length0)) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1) {
+if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
 	*moffset=0;
 	} else {
 	dmoffset=REAL(metadata_offset)[0];
@@ -3111,7 +3134,7 @@ if(type==10004) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1) {
+if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
 	*moffset=0;
 	} else {
 	dmoffset=REAL(metadata_offset)[0];
@@ -4320,7 +4343,7 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	return(R_NilValue);
 	}
 		
-if(length(metadata_offset)<1) {
+if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
 	*moffset=0;
 	} else {
 	dmoffset=REAL(metadata_offset)[0];

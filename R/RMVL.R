@@ -165,8 +165,8 @@ mvl_status<-function() {
 mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 	if(!inherits(MVLHANDLE, "MVL")) stop("not an MVL object")
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
-	if(inherits(x, "factor"))x<-as.character(x)
 	type<-attr(x, "MVL_TYPE", exact=TRUE)
+	if(inherits(x, "factor"))x<-as.character(x)
 	if(inherits(x, "MVL_OBJECT")) {
 		if(is.null(type))type<-unclass(x)[["type"]]
 		if(type==100)stop("Only vector like MVL_OBJECTs are supported")
@@ -175,23 +175,6 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 			return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), list(x), metadata.offset))
 			else
 			stop("Malformed MVL_OBJECT")
-		}
-	if(FALSE && is.null(type)) {
-		if(inherits(x, "MVL_OBJECT")) {
-			type<-unclass(x)[["type"]]
-			if(type==100)stop("Only vector like MVL_OBJECTs are supported")
-			if(type==102)type<-10000
-			if(type>0)
-				return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), list(x), metadata.offset))
-				else
-				stop("Malformed MVL_OBJECT")
-			} else {
-			if(inherits(x, "MVL_OFFSET")) type<-100
-				else
-			if(inherits(x, "integer64")) type<-10002
-				else
-				type<- -1
-			}
 		}
 	return(.Call(write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), x, metadata.offset)) 
 	}
@@ -207,32 +190,10 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 		for(i in seq_along(L)) {
 			if(inherits(L[[i]], "factor"))L[[i]]<-as.character(L[[i]])
 			}
-		if(FALSE) {
-		if(is.null(type) && inherits(x, "MVL_OBJECT")) {
-			type<-mvl_object_stats(x)[["type"]]
-			if(type==102)type<-10000
-				else
-			if(type==100 && mvl_inherits(x, "character"))type<-10003
-				else
-			if(type>=201 && type<=205)type<-10004
-			}
-		if(is.null(type)) {
-			# TODO: for now this is meant to work with primitive vectors
-			if(inherits(x, "MVL_OFFSET")) type<-100
-				else
-			if(inherits(x, "integer64")) type<-10002
-				else
-				type<- switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
-			if(type==10000)type<-ifelse(.Call(mvl_is_enum_vector_optimal, x), 10004, 10000)
-			}
-		}
 		} else {
 		type<-5
 		}
-	#if(type>0) {
-		return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), L, metadata.offset))
-		#	}
-	#stop("Could not write vector")
+	return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), L, metadata.offset))
 	}
 
 #' Piecewise output of very long numeric and integer vectors
