@@ -5929,7 +5929,7 @@ if(values==NULL || query_mark==NULL || indices==NULL || ball==NULL) {
 	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
-	error("Not enough memory");
+	error("Not enough memory Nv=%llu indices_size=%llu ball_size=%llu", Nv, indices_size, ball_size);
 	return(R_NilValue);
 	}
 	
@@ -6175,7 +6175,7 @@ if(values==NULL || query_mark==NULL || indices==NULL || ball==NULL) {
 	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
-	error("Not enough memory");
+	error("Not enough memory Nv=%llu indices_size=%llu ball_size=%llu", Nv, indices_size, ball_size);
 	return(R_NilValue);
 	}
 
@@ -6440,7 +6440,7 @@ if(values==NULL || query_mark==NULL || ball==NULL) {
 	free(query_mark);
 	free(ball);
 	mvl_free_named_list(L);
-	error("Not enough memory");
+	error("Not enough memory Nv=%llu ball_size=%llu", Nv, ball_size);
 	return(R_NilValue);
 	}
 
