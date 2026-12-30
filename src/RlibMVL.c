@@ -5166,7 +5166,7 @@ if(block_bits>30) {
 	error("Too many bits: %d total", block_bits);
 	return(R_NilValue);
 	}
-block_length=1<<block_bits;
+block_length=1U<<block_bits;
 	
 vec_data=calloc(xlength(data_list), sizeof(*vec_data));
 vectors=calloc(xlength(data_list), sizeof(*vectors));
@@ -5367,9 +5367,9 @@ if(block_bits>63) {
 	return(R_NilValue);
 	}
 	
-if(block_bits>25)block_length=1<<25;
+if(block_bits>25)block_length=1U<<25;
 	else
-	block_length=1<<block_bits;
+	block_length=1U<<block_bits;
 
 first_idx_free=0;
 first_idx_size=N_BLOCK;
@@ -5979,7 +5979,7 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 		int skip=0;
 		
 		for(int j=Nbits-1;j>=0;j--) {
-			LIBMVL_OFFSET64 mask=(1<<bits[j])-1;
+			LIBMVL_OFFSET64 mask=(1LLU<<bits[j])-1;
 			LIBMVL_OFFSET64 pm=(center_mark>>shift) & mask;
 			char nudge=ball[b*Nbits+j];
 			if(nudge==2) {
@@ -6235,7 +6235,7 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 		int skip=0;
 		
 		for(int j=Nbits-1;j>=0;j--) {
-			LIBMVL_OFFSET64 mask=(1<<bits[j])-1;
+			LIBMVL_OFFSET64 mask=(1LLU<<bits[j])-1;
 			LIBMVL_OFFSET64 pm=(center_mark>>shift) & mask;
 			char nudge=ball[b*Nbits+j];
 			if(nudge==2) {
@@ -6511,7 +6511,7 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 		int skip=0;
 		
 		for(int j=Nbits-1;j>=0;j--) {
-			LIBMVL_OFFSET64 mask=(1<<bits[j])-1;
+			LIBMVL_OFFSET64 mask=(1LLU<<bits[j])-1;
 			LIBMVL_OFFSET64 pm=(center_mark>>shift) & mask;
 			char nudge=ball[b*Nbits+j];
 			if(nudge==2) {
