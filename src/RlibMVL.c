@@ -3000,7 +3000,11 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 				if(Rf_inherits(data, "integer64"))type=10002;
 				}
 			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8) {
-				if(orig_type<0)type=LIBMVL_VECTOR_DOUBLE;
+				if(orig_type<0) {
+					if(Rf_inherits(data, "integer64"))type=10002;
+						else
+						type=LIBMVL_VECTOR_DOUBLE;
+					}
 				} else
 			if(!(type==LIBMVL_VECTOR_INT64
 			 	|| type==LIBMVL_VECTOR_DOUBLE
