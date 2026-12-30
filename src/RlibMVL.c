@@ -2960,6 +2960,8 @@ if(length(type0)<1) {
 		type=10004;
 	}
 
+int orig_type=type;
+
 offset=LIBMVL_NULL_OFFSET;
 
 if(type==LIBMVL_PACKED_LIST64)type=10000;
@@ -2979,9 +2981,9 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 				}
 			break;
 		case INTSXP:
-			if(type<0 || type==LIBMVL_VECTOR_UINT8)
-				type=LIBMVL_VECTOR_INT32;
-				else
+			if(type<0 || type==LIBMVL_VECTOR_UINT8) {
+				if(orig_type<0)type=LIBMVL_VECTOR_INT32;
+				} else
 			if(!(type==LIBMVL_VECTOR_INT32 || 
 				type==LIBMVL_VECTOR_INT64 ||
 				type==LIBMVL_VECTOR_DOUBLE
@@ -2997,9 +2999,9 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 					else
 				if(Rf_inherits(data, "integer64"))type=10002;
 				}
-			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
-				type=LIBMVL_VECTOR_DOUBLE;
-				else
+			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8) {
+				if(orig_type<0)type=LIBMVL_VECTOR_DOUBLE;
+				} else
 			if(!(type==LIBMVL_VECTOR_INT64
 			 	|| type==LIBMVL_VECTOR_DOUBLE
 				|| type==10002
@@ -3466,7 +3468,7 @@ for(k=0;k<xlength(data_list);k++) {
 		decode_mvl_object(data, &data_idx, &data_offset);
 		vec=get_mvl_vector(data_idx, data_offset);
 		
-		if(mvl_vector_type(vec)==type && !(type==10004 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+		if(mvl_vector_type(vec)==type && !(type==10004 || type==10000 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 			mvl_rewrite_vector(libraries[idx].ctx, type, offset, vec_idx, mvl_vector_length(vec), (mvl_vector_data_uint8(vec)));
 			vec_idx+=mvl_vector_length(vec);
 			UNPROTECT(1);
@@ -4055,9 +4057,13 @@ for(k=0;k<xlength(data_list);k++) {
 					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT32, offset, vec_idx, xlength(data), INTEGER(data));
 					vec_idx+=xlength(data);
 					break;
+				case RAWSXP:
+					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_INT32, offset, vec_idx, xlength(data)/4, RAW(data));
+					vec_idx+=xlength(data)/4;
+					break;
 				default:
 					UNPROTECT(1);
-					error("can only write raw, double and integer to INT64");
+					error("can only write raw and integer to INT32");
 					return(R_NilValue);
 				}
 			break;

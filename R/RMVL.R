@@ -1249,8 +1249,8 @@ mvl_object_stats<-function(MVLHANDLE, offset=NULL, scan=FALSE) {
 	if(!inherits(offset, "MVL_OFFSET"))stop("not an MVL offset")
 	
 	
-	L<-list(handle=mh[["handle"]], 
-		offset=offset, 
+	L<-list(handle=mh[["handle"]],
+		offset=offset,
 		metadata_offset=.Call(read_metadata, mh[["handle"]], offset),
 		length=.Call(read_lengths, mh[["handle"]], offset),
 		storage_size=.Call(read_storage_size, mh[["handle"]], offset),
@@ -1292,7 +1292,7 @@ make_mvl_object<-function(MVLHANDLE, offset) {
 		} else
 	if(any(object_class=="MVL_INDEX")) {
 		L[["bracket_dispatch"]]<-3
-		} else 
+		} else
 	if((is.null(object_class) || any(object_class=="integer64")) && length(L[["metadata"]][["dim"]])>1) {
 		L[["bracket_dispatch"]]<-2
 		} else
@@ -1315,12 +1315,12 @@ mvl_read_object<-function(MVLHANDLE, offset, idx=NULL, recurse=FALSE, raw=FALSE,
 	metadata<-mvl_read_metadata(MVLHANDLE, metadata_offset, recurse=recurse)
 	cl<-metadata[["class"]]
 	
-	if(any(metadata[["MVL_LAYOUT"]]=="R") && !recurse && !is.null(cl) && any(cl %in% c("data.frame", "MVL_INDEX"))) {
+	if(any(metadata[["MVL_LAYOUT"]]=="R") && !recurse && any(cl %in% c("data.frame", "MVL_INDEX"))) {
 		return(make_mvl_object(MVLHANDLE, offset))
 		}
 		
 	if(is.null(idx)) {
-		if(raw) 
+		if(raw)
 			vec<-.Call(read_vectors_raw, mh[["handle"]], offset)[[1]]
 			else
 		if(integer64)
@@ -1801,8 +1801,11 @@ mvl2R<-function(obj, raw=FALSE) {
 						} else {
 						lengths<-.Call(read_lengths, obj2[["handle"]], vec)
 						vec<-lapply(seq_along(vec), function(i) {
-							x<-vec[i] 
+							x<-vec[i]
 							class(x)<-"MVL_OFFSET"
+							if(is.na(lengths[i])) {
+								return(NULL)
+								}
 							if(lengths[i]<MVL_SMALL_LENGTH) {
 								return(mvl_read_object(obj, x, recurse=recurse, ref=ref, raw=raw))
 								} else {
@@ -1934,7 +1937,7 @@ print.MVL_INDEX<-function(x, ...) {
 		check_bits<-unlist(mvl2R(obj2["check_bits"]))
 		cat("MVL_INDEX(sorted_hash_index using ",
 			key_bits, " key bit",ifelse(key_bits>1, "s", ""),
-			", ", check_bits, " check bit",ifelse(key_bits>1, "s", ""),
+			", ", check_bits, " check bit", ifelse(key_bits>1, "s", ""),
 			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
 			")\n", sep="")
 		return(invisible(obj))
@@ -1974,6 +1977,8 @@ print.MVL_INDEX<-function(x, ...) {
 #' Mtmp<-mvl_remap(Mtmp)
 #' mvl_index_lapply(Mtmp["df1_sp_groups", ref=TRUE], list(c(0.5, 0.6), c(2, 3)),
 #'                                            function(i, idx) { return(list(i, idx))})
+#'
+#' mvl_index_lapply(Mtmp["df1_sp_groups", ref=TRUE], list(c(0.5, 0.6), c(2, 3)))
 #' }
 #' @export
 #'

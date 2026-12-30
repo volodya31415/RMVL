@@ -89,9 +89,9 @@ mvl_fused_write_objects(M2, list(M["u", ref=TRUE],  M["v", ref=TRUE], M["x", ref
 
 mvl_write_extent_index(M2, list(M["y", ref=TRUE]), "index_y1")
 
-mvl_close(M2)
+mvl_indexed_copy(M2, M["y", ref=TRUE], c(1:20), name="y_short1")
 
-M2<-mvl_open("test2.mvl")
+M2<-mvl_remap(M2)
 
 print(M2["xy1", ref=TRUE])
 
@@ -103,10 +103,10 @@ print(M2$zyx1[2:10])
 print(M2$wxyz1[2:10])
 print(M2$xyzw1[2:10])
 
-LL<-unlist(mvl_index_lapply(M2$index_y1, list(y), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+LL<-unlist(mvl_index_lapply(M2$index_y1, list(y[1:20]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
 if(any(LL>0))print(LL)
 
-LL<-unlist(mvl_index_lapply(M2$index_y1, list(M["y", ref=TRUE]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+LL<-unlist(mvl_index_lapply(M2$index_y1, list(M2["y_short1", ref=TRUE]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
 if(any(LL>0))print(LL)
 
 

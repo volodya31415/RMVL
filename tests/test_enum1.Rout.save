@@ -114,9 +114,9 @@ MVL_OBJECT(STRING_ENUM8 length 1024)
 > 
 > mvl_write_extent_index(M2, list(M["y", ref=TRUE]), "index_y1")
 > 
-> mvl_close(M2)
+> mvl_indexed_copy(M2, M["y", ref=TRUE], c(1:20), name="y_short1")
 > 
-> M2<-mvl_open("test2.mvl")
+> M2<-mvl_remap(M2)
 > 
 > print(M2["xy1", ref=TRUE])
 MVL_OBJECT(STRING_ENUM16 length 72038)
@@ -136,10 +136,10 @@ MVL_OBJECT(STRVEC length 72514)
 > print(M2$xyzw1[2:10])
 [1] "2" "0" "1" "2" "0" "1" "2" "0" "1"
 > 
-> LL<-unlist(mvl_index_lapply(M2$index_y1, list(y), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+> LL<-unlist(mvl_index_lapply(M2$index_y1, list(y[1:20]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
 > if(any(LL>0))print(LL)
 > 
-> LL<-unlist(mvl_index_lapply(M2$index_y1, list(M["y", ref=TRUE]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
+> LL<-unlist(mvl_index_lapply(M2$index_y1, list(M2["y_short1", ref=TRUE]), function(i, j) { return(sum(M$y[j]!=y[i])) }))
 > if(any(LL>0))print(LL)
 > 
 > 
@@ -190,4 +190,4 @@ MVL_OBJECT(STRVEC length 72514)
 > 
 > proc.time()
    user  system elapsed 
- 23.008   0.885  23.219 
+  2.823   0.767   2.962 
