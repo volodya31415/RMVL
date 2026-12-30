@@ -167,7 +167,16 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 	if(!is.null(metadata.offset) && !inherits(metadata.offset, "MVL_OFFSET"))stop("not an MVL offset")
 	if(inherits(x, "factor"))x<-as.character(x)
 	type<-attr(x, "MVL_TYPE", exact=TRUE)
-	if(is.null(type)) {
+	if(inherits(x, "MVL_OBJECT")) {
+		if(is.null(type))type<-unclass(x)[["type"]]
+		if(type==100)stop("Only vector like MVL_OBJECTs are supported")
+		if(type==102)type<-10000
+		if(type>0)
+			return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), list(x), metadata.offset))
+			else
+			stop("Malformed MVL_OBJECT")
+		}
+	if(FALSE && is.null(type)) {
 		if(inherits(x, "MVL_OBJECT")) {
 			type<-unclass(x)[["type"]]
 			if(type==100)stop("Only vector like MVL_OBJECTs are supported")
@@ -181,14 +190,10 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 				else
 			if(inherits(x, "integer64")) type<-10002
 				else
-				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
-			if(type==10000)type<-ifelse(.Call(mvl_is_enum_vector_optimal, x), 10004, 10000)
+				type<- -1
 			}
 		}
-	if(type>0) {
-		return(.Call(write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), x, metadata.offset)) 
-		}
-	stop("Could not write vector with class ", class(x))
+	return(.Call(write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), x, metadata.offset)) 
 	}
 
 mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
@@ -202,7 +207,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 		for(i in seq_along(L)) {
 			if(inherits(L[[i]], "factor"))L[[i]]<-as.character(L[[i]])
 			}
-		if(0) {
+		if(FALSE) {
 		if(is.null(type) && inherits(x, "MVL_OBJECT")) {
 			type<-mvl_object_stats(x)[["type"]]
 			if(type==102)type<-10000
@@ -217,7 +222,7 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 				else
 			if(inherits(x, "integer64")) type<-10002
 				else
-				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
+				type<- switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
 			if(type==10000)type<-ifelse(.Call(mvl_is_enum_vector_optimal, x), 10004, 10000)
 			}
 		}

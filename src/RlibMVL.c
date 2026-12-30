@@ -1787,7 +1787,7 @@ if(type<0) {
 				else 
 			if(!(type==10004 || type==10000 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 				UNPROTECT(1);
-				error("STRSXP of item %lld is not compatible with type %d", i, type);
+				error("STRSXP is not compatible with type %d", type);
 				return(R_NilValue);
 				}
 			break;
@@ -1800,19 +1800,26 @@ if(type<0) {
 				type==LIBMVL_VECTOR_DOUBLE
 				)) {
 				UNPROTECT(1);
-				error("INTSXP of item %lld is not compatible with type %d", i, type);
+				error("INTSXP is not compatible with type %d", type);
 				return(R_NilValue);					
 				}
 			break;
 		case REALSXP:
-			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
+			if(type<0) {
+				if(Rf_inherits(data, "MVL_OFFSET"))type=LIBMVL_VECTOR_OFFSET64;
+					else
+				if(Rf_inherits(data, "integer64"))type=10002;
+				}
+			if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8 || type==10002)
 				type=LIBMVL_VECTOR_DOUBLE;
 				else
-			if(!(type==LIBMVL_VECTOR_INT64 ||
-				type==LIBMVL_VECTOR_DOUBLE
+			if(!(type==LIBMVL_VECTOR_INT64
+			 	|| type==LIBMVL_VECTOR_DOUBLE
+				|| type==10002
+				|| type==LIBMVL_VECTOR_OFFSET64
 				)) {
 				UNPROTECT(1);
-				error("REALSXP of item %lld is not compatible with type %d", i, type);
+				error("REALSXP is not compatible with type %d", type);
 				return(R_NilValue);					
 				}
 			break;
@@ -1826,7 +1833,7 @@ if(type<0) {
 				type==LIBMVL_VECTOR_DOUBLE
 				)) {
 				UNPROTECT(1);
-				error("LGLSXP of item %lld is not compatible with type %d", i, type);
+				error("LGLSXP is not compatible with type %d", type);
 				return(R_NilValue);					
 				}
 			break;
@@ -1839,7 +1846,7 @@ if(type<0) {
 				type==LIBMVL_VECTOR_DOUBLE
 				)) {
 				UNPROTECT(1);
-				error("RAWSXP of item %lld is not compatible with type %d", i, type);
+				error("RAWSXP is not compatible with type %d", type);
 				return(R_NilValue);					
 				}
 			break;
@@ -1868,20 +1875,20 @@ if(type<0) {
 			switch(mvl_vector_type(vec)) {
 				case LIBMVL_VECTOR_UINT8:
 					UNPROTECT(1);
-					error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+					error("MVLVECTOR of type %d is not compatible with type %d", mvl_vector_type(vec), type);
 					return(R_NilValue);					
 					break;
 				case LIBMVL_VECTOR_INT32:
 					if(!(type==LIBMVL_VECTOR_DOUBLE || type==LIBMVL_VECTOR_INT64)) {
 						UNPROTECT(1);
-						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						error("MVLVECTOR of type %d is not compatible with type %d", mvl_vector_type(vec), type);
 						return(R_NilValue);					
 						}
 					break;
 				case LIBMVL_VECTOR_FLOAT:
 					if(!(type==LIBMVL_VECTOR_DOUBLE)) {
 						UNPROTECT(1);
-						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						error("MVLVECTOR of type %d is not compatible with type %d", mvl_vector_type(vec), type);
 						return(R_NilValue);					
 						}
 					break;
@@ -1894,13 +1901,13 @@ if(type<0) {
 					if(!(type==10000 || type==10004 || type==LIBMVL_PACKED_LIST64 ||
 						(type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 						UNPROTECT(1);
-						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						error("MVLVECTOR of type %d is not compatible with type %d", mvl_vector_type(vec), type);
 						return(R_NilValue);					
 						}
 					break;
 				default:
 					UNPROTECT(1);
-					error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+					error("MVLVECTOR of type %d is not compatible with type %d", mvl_vector_type(vec), type);
 					return(R_NilValue);					
 					break;
 				}
@@ -1910,7 +1917,7 @@ if(type<0) {
 			}
 		default: 
 			UNPROTECT(1);
-			error("Unrecognized type=%d of item %lld", TYPEOF(data), i);
+			error("Unrecognized type=%d ", TYPEOF(data));
 			return(R_NilValue);				
 			
 		}
@@ -2936,11 +2943,18 @@ if(type<0) {
 					}
 				break;
 			case REALSXP:
+				if(type<0 || type==LIBMVL_VECTOR_DOUBLE) {
+					if(Rf_inherits(data, "MVL_OFFSET"))type=LIBMVL_VECTOR_OFFSET64;
+						else
+					if(Rf_inherits(data, "integer64"))type=10002;
+					}
 				if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
 					type=LIBMVL_VECTOR_DOUBLE;
 					else
-				if(!(type==LIBMVL_VECTOR_INT64 ||
-					type==LIBMVL_VECTOR_DOUBLE
+				if(!(type==LIBMVL_VECTOR_INT64
+				 	|| type==LIBMVL_VECTOR_DOUBLE
+					|| type==10002
+					|| type==LIBMVL_VECTOR_OFFSET64
 					)) {
 					UNPROTECT(1);
 					error("REALSXP of item %lld is not compatible with type %d", i, type);
@@ -3002,6 +3016,13 @@ if(type<0) {
 						break;
 					case LIBMVL_VECTOR_INT32:
 						if(!(type==LIBMVL_VECTOR_DOUBLE || type==LIBMVL_VECTOR_INT64)) {
+							UNPROTECT(1);
+							error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+							return(R_NilValue);					
+							}
+						break;
+					case LIBMVL_VECTOR_INT64:
+						if(!(type==10002)) {
 							UNPROTECT(1);
 							error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
 							return(R_NilValue);					
