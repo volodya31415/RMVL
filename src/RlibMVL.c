@@ -1542,19 +1542,18 @@ for(i=0;i<xlength(tags);i++) {
 return(R_NilValue);
 }
 
-int is_enum_vector_optimal(LIBMVL_OFFSET64 count_data, SEXP *data, LIBMVL_OFFSET64 count_vec, LIBMVL_VECTOR **vec, int *library_idx)
+LIBMVL_NAMED_LIST * is_enum_vector_optimal(LIBMVL_OFFSET64 count_data, SEXP *data, LIBMVL_OFFSET64 count_vec, LIBMVL_VECTOR **vec, int *library_idx)
 {
 LIBMVL_OFFSET64 N_data=0, N_packed=0, N_enum=0, N_enum32=0, N;
 
 for(LIBMVL_OFFSET64 i=0;i<count_data;i++)N_data+=xlength(data[i]);
 
 for(LIBMVL_OFFSET64 i=0;i<count_data;i++)
-	if(TYPEOF(data[i])!=STRSXP)return(0);
+	if(TYPEOF(data[i])!=STRSXP)return(NULL);
 
 for(LIBMVL_OFFSET64 i=0;i<count_vec;i++)
 	switch(mvl_vector_type(vec[i])) {
 		case LIBMVL_PACKED_LIST64:
-			/* assume here that this packed list has already been checked previously */
 			N_packed+=mvl_vector_nentries(vec[i]);
 			break;
 		case LIBMVL_VECTOR_ENUM_STRING_UINT2:
@@ -1567,25 +1566,25 @@ for(LIBMVL_OFFSET64 i=0;i<count_vec;i++)
 			N_enum32+=mvl_vector_length(vec[i]);
 			break;
 		default: /* UNKNOWN type */
-			return 0;
+			return(NULL);
 		}
 
 N=N_data+N_packed+N_enum+N_enum32;
 
 LIBMVL_OFFSET64 N_max_levels=N>>8;
 
-if(N_max_levels<1)return(0);
+if(N_max_levels<1)return(NULL);
 
 /* We are adding a small amount of strings to mostly enum vector */
-if(N_data+N_packed<1)return(1);
-if(((N_data+N_packed)< ((N_enum+(N_enum32>>2))>>6)) && ((N_data+N_packed)< (1LLU<<30)))return(1);
+//if(N_data+N_packed<1)return(1);
+//if(((N_data+N_packed)< ((N_enum+(N_enum32>>2))>>6)) && ((N_data+N_packed)< (1LLU<<30)))return(1);
 
 /* N_packed has too many levels already */
-if(N_packed>(1LLU<<30))return(0);
+if(N_packed>=(1LLU<<32))return(NULL);
 
 /* N_packed is most of the data */
-if((N_packed>1024) && N_packed>((N_data+N_enum)>>4))return(0);
-if(N_packed>((N_data+N_enum+N_enum32)))return(0);
+if((N_packed>1024) && N_packed>((N_data+N_enum)>>4))return(NULL);
+if(N_packed>((N_data+N_enum+N_enum32)))return(NULL);
 
 /* Larger savings margin */
 LIBMVL_OFFSET64 N2_max_levels=N>>10;
@@ -1594,7 +1593,7 @@ LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
 
 if(cache==NULL) {
 	error("Out of memory");
-	return(0);
+	return(NULL);
 	}
 mvl_recompute_named_list_hash(cache);
 
@@ -1614,17 +1613,17 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data[j]);i++) {
 	mvl_add_list_entry(cache, len, ch, 1);
 	if(cache->free>N_max_levels) {
 		mvl_free_named_list(cache);
-		return(0);
+		return(NULL);
 		} else
 	/* Avoid using UINT32 enums unless the savings are large */
 	if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
 		mvl_free_named_list(cache);
-		return(0);
+		return(NULL);
 		} else
 	/* The largest enum string is UINT32 */
 	if(cache->free>=(1LLU<<32)) {
 		mvl_free_named_list(cache);
-		return(0);
+		return(NULL);
 		}
 	}
 }
@@ -1634,25 +1633,35 @@ for(LIBMVL_OFFSET64 j=0;j<count_vec;j++) {
 	switch(mvl_vector_type(v)) {
 		case LIBMVL_PACKED_LIST64: {
 			void *ctxdata=MVL_CONTEXT_DATA(libraries[library_idx[j]].ctx);
+			LIBMVL_OFFSET64 ctxdatasize=MVL_CONTEXT_DATA_SIZE(libraries[library_idx[j]].ctx);
 			LIBMVL_OFFSET64 NN=mvl_vector_nentries(v);
 			for(LIBMVL_OFFSET64 i=0;i<NN;i++) {
+				if(mvl_packed_list_validate_entry(v, ctxdata, ctxdatasize, i)) {
+					mvl_free_named_list(cache);
+					error("Invalid packed list entry (%lld %lld)", j, i);
+					return(NULL);					
+					}
 				LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(v, i);
 				const char *ch=(char *)mvl_packed_list_get_entry(v, ctxdata, i);
 				if(mvl_find_list_entry(cache, len, ch))continue;
 				mvl_add_list_entry(cache, len, ch, 1);
 				if(cache->free>N_max_levels) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					} else
-				/* Avoid using UINT32 enums unless the savings are large */
+				/* Avoid using UINT32 enums unless the savings are large
+				 * The issue here is that the levels are sorted lexicographically
+				 * and trying to retrieve data in sequential order of UIN32 enum vector
+				 *  is likely to produce a lot of random memory accesses to different pages for UINT32
+				 */
 				if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					} else
 				/* The largest enum string is UINT32 */
 				if(cache->free>=(1LLU<<32)) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					}
 				}
 			break;
@@ -1675,38 +1684,38 @@ for(LIBMVL_OFFSET64 j=0;j<count_vec;j++) {
 				mvl_add_list_entry(cache, len, ch, 1);
 				if(cache->free>N_max_levels) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					} else
 				/* Avoid using UINT32 enums unless the savings are large */
 				if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					} else
 				/* The largest enum string is UINT32 */
 				if(cache->free>=(1LLU<<32)) {
 					mvl_free_named_list(cache);
-					return(0);
+					return(NULL);
 					}
 				}
 			break;
 			}
 		default:
 			mvl_free_named_list(cache);
-			return(0);
+			return(NULL);
 			break;
 	}
 }
 
-mvl_free_named_list(cache);
-return(1);
+return(cache);
 }
 
 SEXP mvl_is_enum_vector_optimal(SEXP data)
 {
-int optimal=is_enum_vector_optimal(1, &data, 0, NULL, NULL);
+LIBMVL_NAMED_LIST * cache=is_enum_vector_optimal(1, &data, 0, NULL, NULL);
 SEXP ans;
 ans=PROTECT(allocVector(LGLSXP, 1));
-LOGICAL(ans)[0]=optimal;
+LOGICAL(ans)[0]=(cache==NULL ? 0 : 1);
+if(cache!=NULL)mvl_free_named_list(cache);
 UNPROTECT(1);
 return(ans);
 }
@@ -2894,44 +2903,50 @@ if(type<0) {
 			}
 		UNPROTECT(1);
 		}
-	if(type==10000) {
-		SEXP *data0=calloc(xlength(data_list), sizeof(*data0));
-		LIBMVL_VECTOR **vec=calloc(xlength(data_list), sizeof(*vec));
-		int *library_idx=calloc(xlength(data_list), sizeof(*library_idx));
-		if(data0==NULL || vec==NULL || library_idx==NULL) {
-			free(data0);
-			free(vec);
-			free(library_idx);
-			error("Out of memory");
-			return(R_NilValue);
-			}
-		
-		LIBMVL_OFFSET64 count_data=0, count_vec=0;
-		
-		for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
-			data=PROTECT(VECTOR_ELT(data_list, i));
 
-			if(TYPEOF(data)==VECSXP) {
-				decode_mvl_object(data, &data_idx, &data_offset);
-				vec[count_vec]=get_mvl_vector(data_idx, data_offset);
-				library_idx[count_vec]=data_idx;
-				count_vec++;
-				UNPROTECT(1);
-				} else {
-				data0[count_data]=data;
-				count_data++;
-				}
-			
-			}
-		if(is_enum_vector_optimal(count_data, data0, count_vec, vec, library_idx))
-			type=10004;
-		if(count_data)UNPROTECT(count_data);
+	}
+
+if(type==10004) {
+	SEXP *data0=calloc(xlength(data_list), sizeof(*data0));
+	LIBMVL_VECTOR **vec=calloc(xlength(data_list), sizeof(*vec));
+	int *library_idx=calloc(xlength(data_list), sizeof(*library_idx));
+	if(data0==NULL || vec==NULL || library_idx==NULL) {
 		free(data0);
 		free(vec);
 		free(library_idx);
+		error("Out of memory");
+		return(R_NilValue);
 		}
+	
+	LIBMVL_OFFSET64 count_data=0, count_vec=0;
+	
+	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+		data=PROTECT(VECTOR_ELT(data_list, i));
+
+		if(TYPEOF(data)==VECSXP) {
+			decode_mvl_object(data, &data_idx, &data_offset);
+			vec[count_vec]=get_mvl_vector(data_idx, data_offset);
+			library_idx[count_vec]=data_idx;
+			count_vec++;
+			UNPROTECT(1);
+			} else {
+			data0[count_data]=data;
+			count_data++;
+			}
+		
+		}
+	cache=is_enum_vector_optimal(count_data, data0, count_vec, vec, library_idx);
+
+	if(cache==NULL)type=10000;
+		else mvl_sort_named_list(cache);
+	
+	if(count_data)UNPROTECT(count_data);
+	free(data0);
+	free(vec);
+	free(library_idx);
 	}
 
+#if 0
 switch(type) {
 	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
@@ -2950,7 +2965,7 @@ switch(type) {
 	default:
 		break;
 	}
-
+#endif
 
 libraries[idx].modified=1;
 
@@ -3131,7 +3146,7 @@ for(k=0;k<xlength(data_list);k++) {
 						break;
 						}
 					default:
-						mvl_free_named_list(cache);
+						if(cache!=NULL)mvl_free_named_list(cache);
 						error("Cannot convert MVL object to list of strings");
 						return(R_NilValue);
 					}
@@ -3170,6 +3185,7 @@ switch(type) {
 	case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
 	case 10004:
 		{
+			#if 0
 		for(k=0;k<xlength(data_list);k++) {
 			data=PROTECT(VECTOR_ELT(data_list, k));
 		
@@ -3262,6 +3278,7 @@ switch(type) {
 			}
 		
 		mvl_sort_named_list(cache);
+		#endif
 
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
 
