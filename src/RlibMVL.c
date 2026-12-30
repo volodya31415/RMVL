@@ -2762,6 +2762,8 @@ if(length(type0)<1) {
 		return(R_NilValue);
 		}
 	type=INTEGER(type0)[0];
+	if(type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32)
+		type=10004;
 	}
 
 offset=LIBMVL_NULL_OFFSET;
@@ -2773,7 +2775,7 @@ if(type<0) {
 		switch(TYPEOF(data)) {
 			case STRSXP:
 				if(type<0)
-					type=10000;
+					type=10004;
 					else 
 				if(!(type==10004 || type==10000 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
 					UNPROTECT(1);
@@ -2846,7 +2848,7 @@ if(type<0) {
 						case LIBMVL_VECTOR_ENUM_STRING_UINT8:
 						case LIBMVL_VECTOR_ENUM_STRING_UINT16:
 						case LIBMVL_VECTOR_ENUM_STRING_UINT32:
-							type=10000;
+							type=10004;
 							break;
 						default:
 							break;
@@ -2946,26 +2948,6 @@ if(type==10004) {
 	free(library_idx);
 	}
 
-#if 0
-switch(type) {
-	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
-	case LIBMVL_VECTOR_ENUM_STRING_UINT16:
-	case LIBMVL_VECTOR_ENUM_STRING_UINT32:
-	case 10003:
-	case 10004:
-	 	{
-		cache=mvl_create_named_list(100);
-		if(cache==NULL) {
-			error("Out of memory");
-			return(R_NilValue);
-			}
-		mvl_recompute_named_list_hash(cache);
-		break;
-		}
-	default:
-		break;
-	}
-#endif
 
 libraries[idx].modified=1;
 
@@ -3185,101 +3167,6 @@ switch(type) {
 	case LIBMVL_VECTOR_ENUM_STRING_UINT32: 
 	case 10004:
 		{
-			#if 0
-		for(k=0;k<xlength(data_list);k++) {
-			data=PROTECT(VECTOR_ELT(data_list, k));
-		
-			switch(TYPEOF(data)) {
-				case VECSXP: {
-				decode_mvl_object(data, &data_idx, &data_offset);
-				vec=get_mvl_vector(data_idx, data_offset);
-						
-				switch(mvl_vector_type(vec)) {
-					case LIBMVL_PACKED_LIST64:
-						pc=sizeof(LIBMVL_VECTOR_HEADER)+(unsigned char *)get_mvl_vector(data_idx, mvl_vector_data_offset(vec)[0]-sizeof(LIBMVL_VECTOR_HEADER));
-						if(pc==NULL) {
-							UNPROTECT(1);
-							error("Invalid packed list");
-							return(R_NilValue);
-							}
-						
-						for(i=0;i<mvl_vector_length(vec);i++) {
-							if(mvl_packed_list_validate_entry(vec, MVL_CONTEXT_DATA(libraries[data_idx].ctx), MVL_CONTEXT_DATA_SIZE(libraries[data_idx].ctx), i))continue;
-							ch=(char *)mvl_packed_list_get_entry(vec, MVL_CONTEXT_DATA(libraries[data_idx].ctx), i);
-							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(vec, i);
-							if(mvl_string_is_na(ch, len))continue;
-							if(mvl_find_list_entry(cache, len, ch))continue;
-							mvl_add_list_entry(cache, len, ch, 1);							
-							}		
-		
-						break;
-					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
-					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
-					case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
-						LIBMVL_VECTOR *levels;
-						LIBMVL_OFFSET64 levels_offset, nlevels;
-										
-						levels_offset=mvl_vector_enum_levels(vec);
-
-						unsigned char *level_data=(unsigned char *)MVL_CONTEXT_DATA(libraries[data_idx].ctx);
-					
-						levels=(LIBMVL_VECTOR *)(level_data+levels_offset);
-						nlevels=mvl_vector_nentries(levels);
-						
-						for(LIBMVL_OFFSET64 i=0;i<nlevels;i++) {
-							ch=(char *)mvl_packed_list_get_entry(levels, level_data, i);
-							LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, i);
-							if(mvl_find_list_entry(cache, len, ch))continue;
-							mvl_add_list_entry(cache, len, ch, 1);							
-							}
-						break;
-						}
-								
-					default:
-						UNPROTECT(1);
-						error("Unsupported MVL object type to fuse");
-						return(R_NilValue);
-						break;
-					}
-				/* TODO */
-				UNPROTECT(1);
-				continue;
-				break;
-				}
-			case STRSXP: {
-				for(i=0;i<xlength(data);i++) {
-					SEXP sch=STRING_ELT(data, i);
-					long long len;
-					if(sch==NA_STRING) {
-						continue;
-						} else {
-						ch=CHAR(sch);
-						len=xlength(sch);
-						}
-					if(mvl_find_list_entry(cache, len, ch))continue;
-					mvl_add_list_entry(cache, len, ch, 1);
-					}
-				break;
-				}
-			default:
-				UNPROTECT(1);
-				if(cache!=NULL)mvl_free_named_list(cache);
-				error("Cannot fuse non-STRSXP R object of type %d", TYPEOF(data));
-			}
-			
-			
-			UNPROTECT(1);
-			}
-		
-		if(cache->free>=(1LL<<32)) {
-			mvl_free_named_list(cache);
-			error("Too many string levels");
-			return(R_NilValue);			
-			}
-		
-		mvl_sort_named_list(cache);
-		#endif
-
 		for(LIBMVL_OFFSET64 i=0;i<cache->free;i++)cache->offset[i]=i+1;
 
 		code_map=calloc(cache->free, sizeof(*code_map));
