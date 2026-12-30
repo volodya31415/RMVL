@@ -425,7 +425,10 @@ SEXP elt=R_NilValue;
 SEXP names=PROTECT(getAttrib(list, R_NamesSymbol));
 SEXP sch;
 
-if(xlength(names)<xlength(list))return(R_NilValue);
+if(xlength(names)<xlength(list)) {
+	UNPROTECT(1);
+	return(R_NilValue);
+	}
 
 for (long i=0; i<xlength(list); i++) {
 	sch=STRING_ELT(names, i);
@@ -1797,9 +1800,10 @@ switch(TYPEOF(data)) {
 		if(type<0)
 			type=LIBMVL_VECTOR_INT32;
 			else
-		if(!(type==LIBMVL_VECTOR_INT32 || 
-			type==LIBMVL_VECTOR_INT64 ||
-			type==LIBMVL_VECTOR_UINT8
+		if(!(type==LIBMVL_VECTOR_INT32
+			|| type==LIBMVL_VECTOR_INT64
+			|| type==LIBMVL_VECTOR_UINT8
+			|| type==LIBMVL_VECTOR_DOUBLE
 			)) {
 			error("INTSXP is not compatible with type %d", type);
 			return(R_NilValue);					
@@ -1814,7 +1818,6 @@ switch(TYPEOF(data)) {
 				type=LIBMVL_VECTOR_DOUBLE;
 			} else
 		if(!(type==LIBMVL_VECTOR_INT64
-			|| type==LIBMVL_VECTOR_INT32
 			|| type==LIBMVL_VECTOR_UINT8
 			|| type==LIBMVL_VECTOR_FLOAT
 			|| type==LIBMVL_VECTOR_DOUBLE
@@ -1928,11 +1931,16 @@ if(type==10004) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
+if(length(metadata_offset)<1) {
 	*moffset=0;
 	} else {
+	if(length(metadata_offset)!=1 || TYPEOF(metadata_offset)!=REALSXP) {
+		if(cache!=NULL)mvl_free_named_list(cache);
+		error("Invalid metadata offset");
+		}
 	dmoffset=REAL(metadata_offset)[0];
 	}
+
 switch(type) {
 	case LIBMVL_VECTOR_UINT8:
 		switch(TYPEOF(data)) {
@@ -1959,7 +1967,12 @@ switch(type) {
 					return(R_NilValue);
 					}
 				int *id=INTEGER(data);
-				for(i=0;i<xlength(data);i++)bdata[i]=id[i];
+				for(i=0;i<xlength(data);i++) {
+					if(id[i]==NA_INTEGER)
+						bdata[i]=255;
+						else
+						bdata[i]=id[i] & 0xff;
+					}
 				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, xlength(data), bdata, *moffset);
 				free(bdata);
 				break;
@@ -1970,7 +1983,12 @@ switch(type) {
 					return(R_NilValue);
 					}
 				double *fd=REAL(data);
-				for(i=0;i<xlength(data);i++)bdata[i]=fd[i];
+				for(i=0;i<xlength(data);i++) {
+					if(fd[i]==NA_REAL || !isfinite(fd[i]))
+						bdata[i]=255;
+						else
+						bdata[i]=fd[i];
+					}
 				offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_UINT8, xlength(data), bdata, *moffset);
 				free(bdata);
 				break;
@@ -2397,11 +2415,15 @@ switch(TYPEOF(expected_length0)) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
+if(length(metadata_offset)<1) {
 	*moffset=0;
 	} else {
+	if(length(metadata_offset)!=1 || TYPEOF(metadata_offset)!=REALSXP) {
+		error("Invalid metadata offset");
+		}
 	dmoffset=REAL(metadata_offset)[0];
 	}
+
 switch(type) {
 	case LIBMVL_VECTOR_UINT8:
 		switch(TYPEOF(data)) {
@@ -3134,9 +3156,13 @@ if(type==10004) {
 
 libraries[idx].modified=1;
 
-if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
+if(length(metadata_offset)<1) {
 	*moffset=0;
 	} else {
+	if(length(metadata_offset)!=1 || TYPEOF(metadata_offset)!=REALSXP) {
+		if(cache!=NULL)mvl_free_named_list(cache);
+		error("Invalid metadata offset");
+		}
 	dmoffset=REAL(metadata_offset)[0];
 	}
 
@@ -4343,9 +4369,12 @@ if(mvl_get_error(libraries[idx].ctx)!=0) {
 	return(R_NilValue);
 	}
 		
-if(length(metadata_offset)<1 || TYPEOF(metadata_offset)!=REALSXP) {
+if(length(metadata_offset)<1) {
 	*moffset=0;
 	} else {
+	if(length(metadata_offset)!=1 || TYPEOF(metadata_offset)!=REALSXP) {
+		error("Invalid metadata offset");
+		}
 	dmoffset=REAL(metadata_offset)[0];
 	}
 	
