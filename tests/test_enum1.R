@@ -113,7 +113,8 @@ if(any(LL>0))print(LL)
 compare_vectors<-function(a0, b0, test_name="") {
 	a<-mvl2R(a0)
 	b<-mvl2R(b0)
-	if(length(a)!=length(b) || any(a!=b | is.na(a)!=is.na(b))) {
+#	if(length(a)!=length(b) || any(a!=b | is.na(a)!=is.na(b))) {
+	if(!identical(a, b, single.NA=TRUE)) {
 		cat("Error in", test_name, ":\n")
 		cat("Lengths:", length(a), "vs", length(b), "\n")
 		idx<-which(a!=b | is.na(a)!=is.na(b))

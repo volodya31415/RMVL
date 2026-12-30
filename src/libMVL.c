@@ -3971,8 +3971,8 @@ for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 
 for(LIBMVL_OFFSET64 j=prev_key+1;j<(1+(1LLU<<key_bits));j++)shm->key_map[j]=count;
 
-shm->flags|=MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT
-	| MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT
+shm->flags|=MVL_INDEX_FLAG_POSITION_EXACT
+	| MVL_INDEX_FLAG_HASH_EXACT
 	| MVL_SORTED_HASH_MAP_FLAG_OWN_SHM
 	| MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP 
 	| MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES;
@@ -3985,11 +3985,11 @@ for(LIBMVL_OFFSET64 i=0;i<count;i++) {
 		LIBMVL_OFFSET64 idx0=shm->indices[j];
 		if(((idx0>>count_bits) & check_mask)!=check)continue;
 		LIBMVL_OFFSET64 idx1=idx0 & index_mask;
-		if(idx1!=i) shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT;
+		if(idx1!=i) shm->flags &= ~MVL_INDEX_FLAG_POSITION_EXACT;
 		if(idx1<i)break; /* We already checked other matching hashes */
 		if(hash[idx1]!=hash[i]) {
 			//fprintf(stderr, "Hash mismatch hash[%llu]=%08llx != hash[%llu]=%08llx\n", idx1, hash[idx1], i, hash[i]);
-			shm->flags &= ~MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT;
+			shm->flags &= ~MVL_INDEX_FLAG_HASH_EXACT;
 			}
 		}
 	}
@@ -4025,7 +4025,7 @@ mvl_add_list_entry(L, -1, "index_type", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, MVL_S
 
 mvl_add_list_entry(L, -1, "indices", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, shm->indices_free, shm->indices, LIBMVL_NO_METADATA));
 mvl_add_list_entry(L, -1, "key_map", mvl_write_vector(ctx, LIBMVL_VECTOR_OFFSET64, (1LLU<<shm->key_bits)+1, shm->key_map, LIBMVL_NO_METADATA));
-mvl_add_list_entry(L, -1, "flags", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->flags & 0xffff));
+mvl_add_list_entry(L, -1, "flags", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->flags & MVL_INDEX_FLAG_MASK));
 mvl_add_list_entry(L, -1, "key_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->key_bits));
 mvl_add_list_entry(L, -1, "check_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->check_bits));
 mvl_add_list_entry(L, -1, "index_bits", MVL_WVEC(ctx, LIBMVL_VECTOR_INT32, shm->index_bits));
@@ -4065,7 +4065,7 @@ if(type!=MVL_SORTED_HASH_MAP_INDEX) {
 	}
 
 flag=mvl_named_list_get_double(L, data, data_size, -1, "flags", 0);
-shm->flags|=flag & 0xffff;
+shm->flags|=flag & MVL_INDEX_FLAG_MASK;
 
 shm->key_bits=mvl_named_list_get_double(L, data, data_size, -1, "key_bits", 0);
 shm->check_bits=mvl_named_list_get_double(L, data, data_size, -1, "check_bits", 0);

@@ -182,7 +182,7 @@ mvl_write_vector<-function(MVLHANDLE, x, metadata.offset=NULL) {
 			if(inherits(x, "integer64")) type<-10002
 				else
 				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
-			if(type==10000)type<-ifelse(.Call(is_enum_vector_optimal, x), 10004, 10000)
+			if(type==10000)type<-ifelse(.Call(mvl_is_enum_vector_optimal, x), 10004, 10000)
 			}
 		}
 	if(type>0) {
@@ -197,33 +197,37 @@ mvl_fused_write_vector<-function(MVLHANDLE, L, metadata.offset=NULL) {
 	if(inherits(L, "MVL_OBJECT"))L<-mvl_read_object(L, (unclass(L))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
 
 	if(length(L)>0) {
+		x<-L[[1]]
+		type<-attr(x, "MVL_TYPE", exact=TRUE)
 		for(i in seq_along(L)) {
 			if(inherits(L[[i]], "factor"))L[[i]]<-as.character(L[[i]])
 			}
-		type<-attr(L[[1]], "MVL_TYPE", exact=TRUE)
-		if(is.null(type) && inherits(L[[1]], "MVL_OBJECT")) {
-			type<-mvl_object_stats(L[[1]])[["type"]]
+		if(0) {
+		if(is.null(type) && inherits(x, "MVL_OBJECT")) {
+			type<-mvl_object_stats(x)[["type"]]
 			if(type==102)type<-10000
 				else
-			if(type==100 && mvl_inherits(L[[1]], "character"))type<-10003
-				else 
+			if(type==100 && mvl_inherits(x, "character"))type<-10003
+				else
 			if(type>=201 && type<=205)type<-10004
 			}
 		if(is.null(type)) {
 			# TODO: for now this is meant to work with primitive vectors
-			if(inherits(L[[1]], "MVL_OFFSET")) type<-100
+			if(inherits(x, "MVL_OFFSET")) type<-100
 				else
-			if(inherits(L[[1]], "integer64")) type<-10002
+			if(inherits(x, "integer64")) type<-10002
 				else
-				type<-switch(typeof(L[[1]]), double=5, integer=2, character=10000, logical=1, raw=1, -1)
+				type<-switch(typeof(x), double=5, integer=2, character=10000, logical=1, raw=1, -1)
+			if(type==10000)type<-ifelse(.Call(mvl_is_enum_vector_optimal, x), 10004, 10000)
 			}
+		}
 		} else {
 		type<-5
 		}
-	if(type>0) {
-		return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), L, metadata.offset)) 
-		}
-	stop("Could not write vector")
+	#if(type>0) {
+		return(.Call(fused_write_vector, unclass(MVLHANDLE)[["handle"]], as.integer(type), L, metadata.offset))
+		#	}
+	#stop("Could not write vector")
 	}
 
 #' Piecewise output of very long numeric and integer vectors
@@ -1935,25 +1939,34 @@ print.MVL_INDEX<-function(x, ...) {
 	obj2$metadata$class<-"MVL_OBJECT"
 	class(obj2)<-"MVL_OBJECT"
 	index_type<-obj2["index_type"]
+
+	flags_int<-unlist(mvl2R(obj2["flags"]))
+	flags<-c()
+	if(length(flags_int==1)) {
+		if(bitwAnd(flags_int, bitwShiftL(1, 16)))flags<-c(flags, "POSITION_EXACT")
+		if(bitwAnd(flags_int, bitwShiftL(1, 17)))flags<-c(flags, "HASH_EXACT")
+		if(bitwAnd(flags_int, bitwShiftL(1, 18)))flags<-c(flags, "USING_HASH")
+		}
+	
 	if(index_type==1) {
 		vec_types<-unlist(mvl2R(obj2["vec_types"]))
-		cat("MVL_INDEX(extent index using ", length(vec_types), " column",ifelse(length(vec_types)>1, "s", ""),": ", paste(unlist(lapply(vec_types, mvl_type_name)), collapse=","), ")\n", sep="")
+		cat("MVL_INDEX(extent index using ", length(vec_types), " column", ifelse(length(vec_types)>1, "s", ""), 
+			": ", paste(unlist(lapply(vec_types, mvl_type_name)), collapse=","),
+			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
+			")\n", sep="")
 		return(invisible(obj))
 		} else
 	if(index_type==2) {
 		vec_bits<-unlist(mvl2R(obj2["bits"]))
-		cat("MVL_INDEX(spatial_index1 using ", length(vec_bits), " column",ifelse(length(vec_bits)>1, "s", ""),")\n", sep="")
+		cat("MVL_INDEX(spatial_index1 using ", length(vec_bits), " column", ifelse(length(vec_bits)>1, "s", ""),
+			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
+			")\n", sep="")
 		return(invisible(obj))
 		} else
 	if(index_type==3) {
 		key_bits<-unlist(mvl2R(obj2["key_bits"]))
 		check_bits<-unlist(mvl2R(obj2["check_bits"]))
-		flags_int<-unlist(mvl2R(obj2["flags"]))
-		flags<-c()
-		if(bitwAnd(flags_int, 1))flags<-c(flags, "POSITION_EXACT")
-		if(bitwAnd(flags_int, 2))flags<-c(flags, "HASH_EXACT")
-		if(bitwAnd(flags_int, 4))flags<-c(flags, "USING_HASH")
-		cat("MVL_INDEX(sorted_hash_index using ", 
+		cat("MVL_INDEX(sorted_hash_index using ",
 			key_bits, " key bit",ifelse(key_bits>1, "s", ""),
 			", ", check_bits, " check bit",ifelse(key_bits>1, "s", ""),
 			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),

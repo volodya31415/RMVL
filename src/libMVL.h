@@ -1422,14 +1422,23 @@ while(idx<count) {
 	}
 }
 
+/*! @brief Flags common to all indices
+ *  @def MVL_INDEX_FLAG_MASK
+ *   Mask describing bits where common flags can be present
+ *  @def MVL_INDEX_FLAG_POSITION_EXACT 
+ *   Index has the property that hash values passed from original set uniquely identify position. This implies that (check_bits+key_bits) of original hash values of original are distinct.
+ * @def MVL_INDEX_FLAG_HASH_EXACT
+ *   Index has the property that hash values passed from original set uniquely identify hash value (which might be repeated)
+ * @def MVL_INDEX_FLAG_USING_HASH
+ *   Index was constructed by hashing provided key values, as opposed to passing raw 64-bit values
+ */
+
+#define MVL_INDEX_FLAG_MASK 0xffff0000U
+#define MVL_INDEX_FLAG_POSITION_EXACT	(1<<16)
+#define MVL_INDEX_FLAG_HASH_EXACT	(1<<17)
+#define MVL_INDEX_FLAG_USING_HASH	(1<<18)
 
 /*! @brief Flags describing SORTED_HASH_MAP state
- *  @def MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT 
- *   SORTED_HASH_MAP has the property that hash values passed from original set uniquely identify position. This implies that (check_bits+key_bits) of original hash values of original are distinct.
- * @def MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT
- *   SORTED_HASH_MAP has the property that hash values passed from original set uniquely identify hash value (which might be repeated)
- * @def MVL_SORTED_HASH_MAP_FLAG_USING_HASH
- *   SORTED_HASH_MAP was constructed by hashing provided key values, as opposed to passing raw 64-bit values
  * @def MVL_SORTED_HASH_MAP_FLAG_OWN_SHM
  *   SORTED_HASH_MAP owns structure, which will be freed by mvl_free_sorted_hash_map()
  * @def MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP
@@ -1437,14 +1446,11 @@ while(idx<count) {
  * @def MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES
  *   SORTED_HASH_MAP member indices owns allocated memory
  */
-#define MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT	(1<<0)
-#define MVL_SORTED_HASH_MAP_FLAG_HASH_EXACT	(1<<1)
-#define MVL_SORTED_HASH_MAP_FLAG_USING_HASH	(1<<2)
 
-#define MVL_SORTED_HASH_MAP_FLAG_OWN_SHM	(1<<16)
-#define MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP	(1<<17)
-#define MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES	(1<<18)
-#define MVL_SORTED_HASH_MAP_FLAG_OWN_VEC_TYPES	(1<<19)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_SHM	(1<<0)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_KEY_MAP	(1<<1)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_INDICES	(1<<2)
+#define MVL_SORTED_HASH_MAP_FLAG_OWN_VEC_TYPES	(1<<4)
 
 /*! @brief A different way to construct associative maps and find groupings. Uses only two arrays and works well for unique or almost unique keys.
  *     Sorted has map uses (key_bits+check_bits) of hash values to identify entries. Thus two hash having these bits the same return identical results.

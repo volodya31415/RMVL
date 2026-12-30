@@ -1542,19 +1542,50 @@ for(i=0;i<xlength(tags);i++) {
 return(R_NilValue);
 }
 
-SEXP is_enum_vector_optimal(SEXP data)
+int is_enum_vector_optimal(LIBMVL_OFFSET64 count_data, SEXP *data, LIBMVL_OFFSET64 count_vec, LIBMVL_VECTOR **vec, int *library_idx)
 {
-SEXP ans;
-ans=PROTECT(allocVector(LGLSXP, 1));
-LOGICAL(ans)[0]=0;
+LIBMVL_OFFSET64 N_data=0, N_packed=0, N_enum=0, N_enum32=0, N;
 
-LIBMVL_OFFSET64 N=xlength(data);
+for(LIBMVL_OFFSET64 i=0;i<count_data;i++)N_data+=xlength(data[i]);
+
+for(LIBMVL_OFFSET64 i=0;i<count_data;i++)
+	if(TYPEOF(data[i])!=STRSXP)return(0);
+
+for(LIBMVL_OFFSET64 i=0;i<count_vec;i++)
+	switch(mvl_vector_type(vec[i])) {
+		case LIBMVL_PACKED_LIST64:
+			/* assume here that this packed list has already been checked previously */
+			N_packed+=mvl_vector_nentries(vec[i]);
+			break;
+		case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+			N_enum+=mvl_vector_length(vec[i]);
+			break;			
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+			N_enum32+=mvl_vector_length(vec[i]);
+			break;
+		default: /* UNKNOWN type */
+			return 0;
+		}
+
+N=N_data+N_packed+N_enum+N_enum32;
+
 LIBMVL_OFFSET64 N_max_levels=N>>8;
 
-if(N_max_levels<1 || TYPEOF(data)!=STRSXP) {
-	UNPROTECT(1);
-	return(ans);
-	}
+if(N_max_levels<1)return(0);
+
+/* We are adding a small amount of strings to mostly enum vector */
+if(N_data+N_packed<1)return(1);
+if(((N_data+N_packed)< ((N_enum+(N_enum32>>2))>>6)) && ((N_data+N_packed)< (1LLU<<30)))return(1);
+
+/* N_packed has too many levels already */
+if(N_packed>(1LLU<<30))return(0);
+
+/* N_packed is most of the data */
+if((N_packed>1024) && N_packed>((N_data+N_enum)>>4))return(0);
+if(N_packed>((N_data+N_enum+N_enum32)))return(0);
 
 /* Larger savings margin */
 LIBMVL_OFFSET64 N2_max_levels=N>>10;
@@ -1562,15 +1593,15 @@ LIBMVL_OFFSET64 N2_max_levels=N>>10;
 LIBMVL_NAMED_LIST *cache=mvl_create_named_list(100);
 
 if(cache==NULL) {
-	UNPROTECT(1);
 	error("Out of memory");
-	return(R_NilValue);
+	return(0);
 	}
 mvl_recompute_named_list_hash(cache);
 
 /* Compute levels */
-for(LIBMVL_OFFSET64 i=0;i<N;i++) {
-	SEXP sch=STRING_ELT(data, i);
+for(LIBMVL_OFFSET64 j=0;j<count_data;j++) {
+for(LIBMVL_OFFSET64 i=0;i<xlength(data[j]);i++) {
+	SEXP sch=STRING_ELT(data[j], i);
 	const char *ch;
 	long long len;
 	if(sch==NA_STRING) {
@@ -1583,27 +1614,99 @@ for(LIBMVL_OFFSET64 i=0;i<N;i++) {
 	mvl_add_list_entry(cache, len, ch, 1);
 	if(cache->free>N_max_levels) {
 		mvl_free_named_list(cache);
-		UNPROTECT(1);
-		return(ans);
+		return(0);
 		} else
 	/* Avoid using UINT32 enums unless the savings are large */
 	if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
 		mvl_free_named_list(cache);
-		UNPROTECT(1);
-		return(ans);
+		return(0);
 		} else
 	/* The largest enum string is UINT32 */
 	if(cache->free>=(1LLU<<32)) {
 		mvl_free_named_list(cache);
-		UNPROTECT(1);
-		return(ans);
+		return(0);
 		}
 	}
+}
 
+for(LIBMVL_OFFSET64 j=0;j<count_vec;j++) {
+	LIBMVL_VECTOR *v=vec[j];
+	switch(mvl_vector_type(v)) {
+		case LIBMVL_PACKED_LIST64: {
+			void *ctxdata=MVL_CONTEXT_DATA(libraries[library_idx[j]].ctx);
+			LIBMVL_OFFSET64 NN=mvl_vector_nentries(v);
+			for(LIBMVL_OFFSET64 i=0;i<NN;i++) {
+				LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(v, i);
+				const char *ch=(char *)mvl_packed_list_get_entry(v, ctxdata, i);
+				if(mvl_find_list_entry(cache, len, ch))continue;
+				mvl_add_list_entry(cache, len, ch, 1);
+				if(cache->free>N_max_levels) {
+					mvl_free_named_list(cache);
+					return(0);
+					} else
+				/* Avoid using UINT32 enums unless the savings are large */
+				if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
+					mvl_free_named_list(cache);
+					return(0);
+					} else
+				/* The largest enum string is UINT32 */
+				if(cache->free>=(1LLU<<32)) {
+					mvl_free_named_list(cache);
+					return(0);
+					}
+				}
+			break;
+			}
+		case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+		case LIBMVL_VECTOR_ENUM_STRING_UINT32: {
+			void *ctxdata=MVL_CONTEXT_DATA(libraries[library_idx[j]].ctx);
+			LIBMVL_OFFSET64 levels_offset=mvl_vector_enum_levels(v);
+		
+			LIBMVL_VECTOR * levels=(LIBMVL_VECTOR *)((unsigned char *)MVL_CONTEXT_DATA(libraries[library_idx[j]].ctx)+levels_offset);
+			LIBMVL_OFFSET64 nlevels=mvl_vector_nentries(levels);
+			
+			for(LIBMVL_OFFSET64 i=0;i<nlevels;i++) {
+				LIBMVL_OFFSET64 len=mvl_packed_list_get_entry_bytelength(levels, i);
+				const char *ch=(char *)mvl_packed_list_get_entry(levels, ctxdata, i);
+				if(mvl_find_list_entry(cache, len, ch))continue;
+				mvl_add_list_entry(cache, len, ch, 1);
+				if(cache->free>N_max_levels) {
+					mvl_free_named_list(cache);
+					return(0);
+					} else
+				/* Avoid using UINT32 enums unless the savings are large */
+				if(cache->free>=(1<<16) && (cache->free>N2_max_levels)) {
+					mvl_free_named_list(cache);
+					return(0);
+					} else
+				/* The largest enum string is UINT32 */
+				if(cache->free>=(1LLU<<32)) {
+					mvl_free_named_list(cache);
+					return(0);
+					}
+				}
+			break;
+			}
+		default:
+			mvl_free_named_list(cache);
+			return(0);
+			break;
+	}
+}
 
-	
 mvl_free_named_list(cache);
-LOGICAL(ans)[0]=1;
+return(1);
+}
+
+SEXP mvl_is_enum_vector_optimal(SEXP data)
+{
+int optimal=is_enum_vector_optimal(1, &data, 0, NULL, NULL);
+SEXP ans;
+ans=PROTECT(allocVector(LGLSXP, 1));
+LOGICAL(ans)[0]=optimal;
 UNPROTECT(1);
 return(ans);
 }
@@ -2642,13 +2745,192 @@ if(TYPEOF(data_list)!=VECSXP) {
 	return(R_NilValue);
 	}
 
-if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
-	error("fused_write_vector second argument must be a single integer");
-	return(R_NilValue);
+if(length(type0)<1) {
+	type=-1;
+	} else {
+	if(length(type0)!=1 || TYPEOF(idx0)!=INTSXP) {
+		error("fused_write_vector second argument must be a single integer or NULL");
+		return(R_NilValue);
+		}
+	type=INTEGER(type0)[0];
 	}
-type=INTEGER(type0)[0];
 
 offset=LIBMVL_NULL_OFFSET;
+
+if(type<0) {
+	/* Determine type automatically */
+	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+		data=PROTECT(VECTOR_ELT(data_list, i));
+		switch(TYPEOF(data)) {
+			case STRSXP:
+				if(type<0)
+					type=10000;
+					else 
+				if(!(type==10004 || type==10000 || (type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+					UNPROTECT(1);
+					error("STRSXP of item %lld is not compatible with type %d", i, type);
+					return(R_NilValue);
+					}
+				break;
+			case INTSXP:
+				if(type<0 || type==LIBMVL_VECTOR_UINT8)
+					type=LIBMVL_VECTOR_INT32;
+					else
+				if(!(type==LIBMVL_VECTOR_INT32 || 
+					type==LIBMVL_VECTOR_INT64 ||
+					type==LIBMVL_VECTOR_DOUBLE
+					)) {
+					UNPROTECT(1);
+					error("INTSXP of item %lld is not compatible with type %d", i, type);
+					return(R_NilValue);					
+					}
+				break;
+			case REALSXP:
+				if(type<0 || type==LIBMVL_VECTOR_INT32 || type==LIBMVL_VECTOR_FLOAT || type==LIBMVL_VECTOR_UINT8)
+					type=LIBMVL_VECTOR_DOUBLE;
+					else
+				if(!(type==LIBMVL_VECTOR_INT64 ||
+					type==LIBMVL_VECTOR_DOUBLE
+					)) {
+					UNPROTECT(1);
+					error("REALSXP of item %lld is not compatible with type %d", i, type);
+					return(R_NilValue);					
+					}
+				break;
+			case LGLSXP:
+				if(type<0)
+					type=LIBMVL_VECTOR_UINT8;
+					else
+				if(!(type==LIBMVL_VECTOR_INT64 || 
+					type==LIBMVL_VECTOR_INT32 ||
+					type==LIBMVL_VECTOR_UINT8 ||
+					type==LIBMVL_VECTOR_DOUBLE
+					)) {
+					UNPROTECT(1);
+					error("LGLSXP of item %lld is not compatible with type %d", i, type);
+					return(R_NilValue);					
+					}
+				break;
+			case RAWSXP:
+				if(type<0)
+					type=LIBMVL_VECTOR_UINT8;
+					else
+				if(!(type==LIBMVL_VECTOR_INT64 || 
+					type==LIBMVL_VECTOR_INT32 ||
+					type==LIBMVL_VECTOR_DOUBLE
+					)) {
+					UNPROTECT(1);
+					error("RAWSXP of item %lld is not compatible with type %d", i, type);
+					return(R_NilValue);					
+					}
+				break;
+			case VECSXP:
+				decode_mvl_object(data, &data_idx, &data_offset);
+				vec=get_mvl_vector(data_idx, data_offset);
+
+				if(type<0) {
+					type=mvl_vector_type(vec);
+					switch(type) {
+						case LIBMVL_PACKED_LIST64:
+						case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+						case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+						case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+						case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+						case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+							type=10000;
+							break;
+						default:
+							break;
+						}
+					} else
+				if(type!=mvl_vector_type(vec)) {
+				switch(mvl_vector_type(vec)) {
+					case LIBMVL_VECTOR_UINT8:
+						UNPROTECT(1);
+						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						return(R_NilValue);					
+						break;
+					case LIBMVL_VECTOR_INT32:
+						if(!(type==LIBMVL_VECTOR_DOUBLE || type==LIBMVL_VECTOR_INT64)) {
+							UNPROTECT(1);
+							error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+							return(R_NilValue);					
+							}
+						break;
+					case LIBMVL_VECTOR_FLOAT:
+						if(!(type==LIBMVL_VECTOR_DOUBLE)) {
+							UNPROTECT(1);
+							error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+							return(R_NilValue);					
+							}
+						break;
+					case LIBMVL_PACKED_LIST64:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT2:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT4:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT8:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT16:
+					case LIBMVL_VECTOR_ENUM_STRING_UINT32:
+						if(!(type==10000 || type==10004 || type==LIBMVL_PACKED_LIST64 ||
+							(type>=LIBMVL_VECTOR_ENUM_STRING_UINT2 && type<=LIBMVL_VECTOR_ENUM_STRING_UINT32))) {
+							UNPROTECT(1);
+							error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+							return(R_NilValue);					
+							}
+						break;
+					default:
+						UNPROTECT(1);
+						error("MVLVECTOR of type %d item %lld is not compatible with type %d", mvl_vector_type(vec), i, type);
+						return(R_NilValue);					
+						break;
+					}
+				}
+
+				break;
+			default: 
+				UNPROTECT(1);
+				error("Unrecognized type=%d of item %lld", TYPEOF(data), i);
+				return(R_NilValue);				
+				
+			}
+		UNPROTECT(1);
+		}
+	if(type==10000) {
+		SEXP *data0=calloc(xlength(data_list), sizeof(*data0));
+		LIBMVL_VECTOR **vec=calloc(xlength(data_list), sizeof(*vec));
+		int *library_idx=calloc(xlength(data_list), sizeof(*library_idx));
+		if(data0==NULL || vec==NULL || library_idx==NULL) {
+			free(data0);
+			free(vec);
+			free(library_idx);
+			error("Out of memory");
+			return(R_NilValue);
+			}
+		
+		LIBMVL_OFFSET64 count_data=0, count_vec=0;
+		
+		for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
+			data=PROTECT(VECTOR_ELT(data_list, i));
+
+			if(TYPEOF(data)==VECSXP) {
+				decode_mvl_object(data, &data_idx, &data_offset);
+				vec[count_vec]=get_mvl_vector(data_idx, data_offset);
+				library_idx[count_vec]=data_idx;
+				count_vec++;
+				UNPROTECT(1);
+				} else {
+				data0[count_data]=data;
+				count_data++;
+				}
+			
+			}
+		if(is_enum_vector_optimal(count_data, data0, count_vec, vec, library_idx))
+			type=10004;
+		if(count_data)UNPROTECT(count_data);
+		free(data0);
+		free(vec);
+		free(library_idx);
+		}
+	}
 
 switch(type) {
 	case LIBMVL_VECTOR_ENUM_STRING_UINT8:
@@ -7193,7 +7475,7 @@ if(shm==NULL) {
 	return(R_NilValue);	
 	}
 
-if(do_hash)shm->flags|=MVL_SORTED_HASH_MAP_FLAG_USING_HASH;
+if(do_hash)shm->flags|=MVL_INDEX_FLAG_USING_HASH;
 shm->vec_count=xlength(data_list);
 shm->vec_types=vec_types;
 
@@ -7283,7 +7565,7 @@ if(hash==NULL) {
 	return(R_NilValue);	
 	}
 
-if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
+if(shm.flags & MVL_INDEX_FLAG_USING_HASH) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
@@ -7497,7 +7779,7 @@ if(hash==NULL) {
 	return(R_NilValue);	
 	}
 
-if(shm.flags & MVL_SORTED_HASH_MAP_FLAG_USING_HASH) {
+if(shm.flags & MVL_INDEX_FLAG_USING_HASH) {
 	for(LIBMVL_OFFSET64 i=0;i<Nv;i++)hash[i]=MVL_SEED_HASH_VALUE;
 	
 	for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
@@ -7684,7 +7966,7 @@ if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DAT
 	return(R_NilValue);
 	}
 
-if(!(shm.flags & MVL_SORTED_HASH_MAP_FLAG_POSITION_EXACT)) {
+if(!(shm.flags & MVL_INDEX_FLAG_POSITION_EXACT)) {
 	mvl_free_sorted_hash_map(&shm);
 	error("For now we only support scan of sorted hash map indices that are position exact");
 	return(R_NilValue);
@@ -7762,7 +8044,7 @@ static const R_CallMethodDef callMethods[] = {
   {"read_vectors_int64",  (DL_FUNC) &read_vectors_int64, 2},
   {"read_vectors_idx3_int64",  (DL_FUNC) &read_vectors_idx3_int64, 3},
   {"add_directory_entries",  (DL_FUNC) &add_directory_entries, 3},
-  {"is_enum_vector_optimal", (DL_FUNC) &is_enum_vector_optimal, 1},
+  {"mvl_is_enum_vector_optimal", (DL_FUNC) &mvl_is_enum_vector_optimal, 1},
   {"write_vector",  (DL_FUNC) &write_vector, 4},
   {"start_write_vector",  (DL_FUNC) &start_write_vector, 5},
   {"rewrite_vector",  (DL_FUNC) &rewrite_vector, 3},

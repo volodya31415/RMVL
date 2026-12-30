@@ -152,7 +152,8 @@ MVL_OBJECT(STRVEC length 1500)
 > compare_vectors<-function(a0, b0, test_name="") {
 + 	a<-mvl2R(a0)
 + 	b<-mvl2R(b0)
-+ 	if(length(a)!=length(b) || any(a!=b | is.na(a)!=is.na(b))) {
++ #	if(length(a)!=length(b) || any(a!=b | is.na(a)!=is.na(b))) {
++ 	if(!identical(a, b, single.NA=TRUE)) {
 + 		cat("Error in", test_name, ":\n")
 + 		cat("Lengths:", length(a), "vs", length(b), "\n")
 + 		idx<-which(a!=b | is.na(a)!=is.na(b))
@@ -195,4 +196,4 @@ MVL_OBJECT(STRVEC length 1500)
 > 
 > proc.time()
    user  system elapsed 
-  5.897   3.560   8.884 
+  4.313   0.945   4.588 
