@@ -5827,7 +5827,7 @@ vec_prev=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "prev"));
 vec_stats=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "vector_stats"));
 vec_max_count=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "max_count"));
 
-if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
+if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
 	mvl_free_named_list(L);
 	error("Not a spatial index (2)");
 	return(R_NilValue);
@@ -5907,9 +5907,15 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
-for(int i=0;i<Nbits;i++)
+for(int i=0;i<Nbits;i++) {
+	if(ball_size>(1LLU<<62)) {
+		mvl_free_named_list(L);
+		error("Too many bits: %d", Nbits);
+		return(R_NilValue);		
+		}
 	ball_size*=3;
-
+	}
+	
 values=calloc(Nv, sizeof(*values));
 query_mark=calloc(Nv, sizeof(*query_mark));
 indices_size=max_count*ball_size;
@@ -5940,6 +5946,15 @@ for(int i=0;i<Nbits;i++) {
 	int shift=bits[i];
 	int mult=1<<shift;
 	int mask=mult-1;
+	if(shift>30) {
+		free(values);
+		free(query_mark);
+		free(indices);
+		free(ball);
+		mvl_free_named_list(L);
+		error("Too many bits [%d]=%d", i, shift);
+		return(R_NilValue);		
+		}
 	normalize_vector(PROTECT(VECTOR_ELT(data_list, i)), &(vstats[i]), 0, Nv, values);
 	UNPROTECT(1);
 	for(LIBMVL_OFFSET64 k=0;k<Nv;k++) {
@@ -6065,7 +6080,7 @@ vec_prev=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "prev"));
 vec_stats=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "vector_stats"));
 vec_max_count=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "max_count"));
 
-if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
+if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
 	mvl_free_named_list(L);
 	error("Not a spatial index (2)");
 	return(R_NilValue);
@@ -6102,7 +6117,7 @@ if(Nbits*sizeof(LIBMVL_VEC_STATS)!=mvl_vector_length(vec_stats)*sizeof(double)) 
 	return(R_NilValue);
 	}
 	
-vstats=(LIBMVL_VEC_STATS *)mvl_vector_data_float(vec_stats);
+vstats=(LIBMVL_VEC_STATS *)mvl_vector_data_double(vec_stats);
 
 first_mark=mvl_vector_data_int64(vec_first_mark);
 prev_mark=mvl_vector_data_int64(vec_prev_mark);
@@ -6137,8 +6152,14 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
-for(int i=0;i<Nbits;i++)
+for(int i=0;i<Nbits;i++) {
+	if(ball_size>(1LLU<<62)) {
+		mvl_free_named_list(L);
+		error("Too many bits: %d", Nbits);
+		return(R_NilValue);		
+		}
 	ball_size*=3;
+	}
 
 values=calloc(Nv, sizeof(*values));
 query_mark=calloc(Nv, sizeof(*query_mark));
@@ -6170,6 +6191,15 @@ for(int i=0;i<Nbits;i++) {
 	int shift=bits[i];
 	int mult=1<<shift;
 	int mask=mult-1;
+	if(shift>30) {
+		free(values);
+		free(query_mark);
+		free(indices);
+		free(ball);
+		mvl_free_named_list(L);
+		error("Too many bits [%d]=%d", i, shift);
+		return(R_NilValue);		
+		}
 	normalize_vector(PROTECT(VECTOR_ELT(data_list, i)), &(vstats[i]), 0, Nv, values);
 	UNPROTECT(1);
 	for(LIBMVL_OFFSET64 k=0;k<Nv;k++) {
@@ -6285,7 +6315,7 @@ return(ans);
 
 SEXP neighbors_matches(SEXP spatial_index, SEXP data_list) 
 {
-LIBMVL_OFFSET64 data_offset, index_offset, *query_mark, Nv, N2, indices_size,  *indices, Nbits, ball_size;
+LIBMVL_OFFSET64 data_offset, index_offset, *query_mark, Nv, N2, Nbits, ball_size;
 int data_idx, index_idx;
 LIBMVL_VECTOR *vec_bits, *vec_first, *vec_first_mark, *vec_prev_mark, *vec_mark, *vec_prev, *vec, *vec_stats, *vec_max_count;
 double *values;
@@ -6317,7 +6347,7 @@ vec_prev=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "prev"));
 vec_stats=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "vector_stats"));
 vec_max_count=get_mvl_vector(index_idx, mvl_find_list_entry(L, -1, "max_count"));
 
-if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
+if(vec_bits==NULL || vec_mark==NULL || vec_first==NULL || vec_first_mark==NULL || vec_prev_mark==NULL || vec_prev==NULL || vec_stats==NULL || vec_max_count==NULL) {
 	mvl_free_named_list(L);
 	error("Not a spatial index (2)");
 	return(R_NilValue);
@@ -6354,7 +6384,7 @@ if(Nbits*sizeof(LIBMVL_VEC_STATS)!=mvl_vector_length(vec_stats)*sizeof(double)) 
 	return(R_NilValue);
 	}
 	
-vstats=(LIBMVL_VEC_STATS *)mvl_vector_data_float(vec_stats);
+vstats=(LIBMVL_VEC_STATS *)mvl_vector_data_double(vec_stats);
 
 first_mark=mvl_vector_data_int64(vec_first_mark);
 prev_mark=mvl_vector_data_int64(vec_prev_mark);
@@ -6389,19 +6419,22 @@ switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	}
 	
 ball_size=1;
-for(int i=0;i<Nbits;i++)
+for(int i=0;i<Nbits;i++) {
+	if(ball_size>(1LLU<<62)) {
+		mvl_free_named_list(L);
+		error("Too many bits: %d", Nbits);
+		return(R_NilValue);		
+		}
 	ball_size*=3;
+	}
 
 values=calloc(Nv, sizeof(*values));
 query_mark=calloc(Nv, sizeof(*query_mark));
-indices_size=max_count*ball_size;
-indices=calloc(indices_size, sizeof(*indices));
 ball=calloc(ball_size*Nbits, sizeof(*ball));
 
-if(values==NULL || query_mark==NULL || indices==NULL || ball==NULL) {
+if(values==NULL || query_mark==NULL || ball==NULL) {
 	free(values);
 	free(query_mark);
-	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
 	error("Not enough memory");
@@ -6423,6 +6456,14 @@ for(int i=0;i<Nbits;i++) {
 	int shift=bits[i];
 	int mult=1<<shift;
 	int mask=mult-1;
+	if(shift>30) {
+		free(values);
+		free(query_mark);
+		free(ball);
+		mvl_free_named_list(L);
+		error("Too many bits [%d]=%d", i, shift);
+		return(R_NilValue);		
+		}
 	normalize_vector(PROTECT(VECTOR_ELT(data_list, i)), &(vstats[i]), 0, Nv, values);
 	UNPROTECT(1);
 	for(LIBMVL_OFFSET64 k=0;k<Nv;k++) {
@@ -6450,7 +6491,6 @@ if(tmp_index0==NULL || tmp_index1==NULL) {
 	free(tmp_index1);
 	free(values);
 	free(query_mark);
-	free(indices);
 	free(ball);
 	mvl_free_named_list(L);
 	error("Out of memory");
@@ -6518,7 +6558,6 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 					free(tmp_index1);
 					free(values);
 					free(query_mark);
-					free(indices);
 					free(ball);
 					mvl_free_named_list(L);
 					error("Out of memory");
@@ -6533,7 +6572,6 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 					free(tmp_index1);
 					free(values);
 					free(query_mark);
-					free(indices);
 					free(ball);
 					mvl_free_named_list(L);
 					error("Out of memory");
@@ -6559,7 +6597,6 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 				free(tmp_index1);
 				free(values);
 				free(query_mark);
-				free(indices);
 				free(ball);
 				mvl_free_named_list(L);
 				error("Out of memory");
@@ -6574,7 +6611,6 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 				free(tmp_index1);
 				free(values);
 				free(query_mark);
-				free(indices);
 				free(ball);
 				mvl_free_named_list(L);
 				error("Out of memory");
@@ -6592,7 +6628,6 @@ for(LIBMVL_OFFSET64 i=0;i<Nv;i++) {
 	
 free(values);
 free(query_mark);
-free(indices);
 free(ball);
 mvl_free_named_list(L);
 
