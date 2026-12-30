@@ -5911,7 +5911,7 @@ LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
 	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
-		error("Too many bits: %d", Nbits);
+		error("Too many bits: %llu", Nbits);
 		return(R_NilValue);		
 		}
 	ball_size*=3;
@@ -6157,7 +6157,7 @@ LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
 	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
-		error("Too many bits: %d", Nbits);
+		error("Too many bits: %llu", Nbits);
 		return(R_NilValue);		
 		}
 	ball_size*=3;
@@ -6323,7 +6323,7 @@ LIBMVL_VECTOR *vec_bits, *vec_first, *vec_first_mark, *vec_prev_mark, *vec_mark,
 double *values;
 LIBMVL_NAMED_LIST *L;
 int *bits;
-long long *first, *first_mark, *prev_mark, *mark, *prev, max_count;
+long long *first, *first_mark, *prev_mark, *mark, *prev;
 LIBMVL_VEC_STATS *vstats;
 char *ball;
 
@@ -6393,7 +6393,6 @@ prev_mark=mvl_vector_data_int64(vec_prev_mark);
 mark=mvl_vector_data_int64(vec_mark);
 prev=mvl_vector_data_int64(vec_prev);
 first=mvl_vector_data_int64(vec_first);
-max_count=mvl_vector_data_int64(vec_max_count)[0];
 
 
 switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
@@ -6425,7 +6424,7 @@ LIBMVL_OFFSET64 ball_size_check=(1LLU<<62)/Nbits;
 for(int i=0;i<Nbits;i++) {
 	if(ball_size>ball_size_check) {
 		mvl_free_named_list(L);
-		error("Too many bits: %d", Nbits);
+		error("Too many bits: %llu", Nbits);
 		return(R_NilValue);		
 		}
 	ball_size*=3;
