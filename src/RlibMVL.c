@@ -3026,9 +3026,10 @@ for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 			if(type<0)
 				type=LIBMVL_VECTOR_UINT8;
 				else
-			if(!(type==LIBMVL_VECTOR_INT64 || 
-				type==LIBMVL_VECTOR_INT32 ||
-				type==LIBMVL_VECTOR_DOUBLE
+			if(!(type==LIBMVL_VECTOR_INT64
+			 	|| type==LIBMVL_VECTOR_INT32
+			 	|| type==LIBMVL_VECTOR_UINT8
+			 	|| type==LIBMVL_VECTOR_DOUBLE
 				)) {
 				UNPROTECT(1);
 				error("RAWSXP of item %lld is not compatible with type %d", i, type);
@@ -3202,11 +3203,24 @@ for(k=0;k<xlength(data_list);k++) {
 	if(TYPEOF(data)!=VECSXP) {
 		if(TYPEOF(data)==RAWSXP) {
 			LIBMVL_OFFSET64 NN=xlength(data);
-			if(NN % mvl_element_size(type)) {
+			LIBMVL_OFFSET64 element_size=mvl_element_size(type);
+			if(element_size<1) {
+				switch(type) {
+					case 10000:
+					case 10004:
+						element_size=1;
+						break;
+					default:
+						UNPROTECT(1);
+						error("Raw vector is not compatible with type %d", type);
+						break;
+					}
+				}
+			if(NN % element_size) {
 				UNPROTECT(1);
 				error("Raw vector length needs to be divisible by %d to suit type %d", mvl_element_size(type), type);
 				}
-			total_length+=NN/mvl_element_size(type);
+			total_length+=NN/element_size;
 			UNPROTECT(1);
 			continue;			
 			} else {
@@ -4128,7 +4142,7 @@ for(k=0;k<xlength(data_list);k++) {
 							pdata[i]=NAN;
 							else
 							pdata[i]=pi[i];
-					offset=mvl_write_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, NN, pdata, *moffset);
+					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, offset, vec_idx, NN, pdata);
 					free(pdata);
 					break;
 					}
