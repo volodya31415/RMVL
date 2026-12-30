@@ -2962,6 +2962,8 @@ if(length(type0)<1) {
 
 offset=LIBMVL_NULL_OFFSET;
 
+if(type==LIBMVL_PACKED_LIST64)type=10000;
+
 /* Determine type automatically and check compatibility */
 for(LIBMVL_OFFSET64 i=0;i<xlength(data_list);i++) {
 	data=PROTECT(VECTOR_ELT(data_list, i));
@@ -4143,6 +4145,7 @@ for(k=0;k<xlength(data_list);k++) {
 							else
 							pdata[i]=pi[i];
 					mvl_rewrite_vector(libraries[idx].ctx, LIBMVL_VECTOR_DOUBLE, offset, vec_idx, NN, pdata);
+					vec_idx+=NN;
 					free(pdata);
 					break;
 					}
