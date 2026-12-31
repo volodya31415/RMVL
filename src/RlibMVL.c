@@ -8014,7 +8014,7 @@ if(do_hash) {
 			free(hash);
 			free(vec_types);
 			UNPROTECT(1);
-			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			error("Cannot handle R vector of type %d, expected hash value", TYPEOF(v0));
 			return(R_NilValue);
 			break;
 		}
@@ -8214,7 +8214,7 @@ if(shm.flags & MVL_INDEX_FLAG_USING_HASH) {
 		default:
 			free(hash);
 			UNPROTECT(1);
-			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			error("Cannot handle R vector of type %d, expected hash value", TYPEOF(v0));
 			return(R_NilValue);
 			break;
 		}
@@ -8430,7 +8430,7 @@ if(shm.flags & MVL_INDEX_FLAG_USING_HASH) {
 		default:
 			free(hash);
 			UNPROTECT(1);
-			error("Cannot handle R vector of type %d", TYPEOF(v0));
+			error("Cannot handle R vector of type %d, expected hash value", TYPEOF(v0));
 			return(R_NilValue);
 			break;
 		}
