@@ -8037,7 +8037,7 @@ if(check_bits+index_bits>64)check_bits=64-index_bits;
 
 //fprintf(stderr, "Computing sorted hash map with index_bits=%d key_bits=%d check_bits=%d N=%llu\n", index_bits, key_bits, check_bits, Nv);
 
-LIBMVL_SORTED_HASH_MAP *shm=mvl_compute_sort_hash_map_in_memory(Nv, hash, key_bits, check_bits);
+LIBMVL_SORTED_HASH_MAP *shm=mvl_compute_sorted_hash_map_in_memory(Nv, hash, key_bits, check_bits);
 if(shm==NULL) {
 	free(hash);
 	error("Out of memory");
