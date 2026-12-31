@@ -7829,7 +7829,7 @@ if(xlength(data_list)<1) {
 	}
 
 if(xlength(do_hash0)!=1) {
-	error("Invalid length=%ld of do_hash flag", xlength(do_hash0));
+	error("Invalid length=%lld of do_hash flag", xlength(do_hash0));
 	return(R_NilValue);	
 	}
 
@@ -7890,7 +7890,7 @@ if(vec_types==NULL) {
 LIBMVL_OFFSET64 *hash=calloc(Nv, sizeof(*hash));
 if(hash==NULL) {
 	free(vec_types);
-	error("Out of memory while allocating %llu items of size %lu", Nv, sizeof(*hash));
+	error("Out of memory while allocating %llu items of size %llu", Nv, sizeof(*hash));
 	return(R_NilValue);	
 	}
 
