@@ -8124,7 +8124,13 @@ if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DAT
 	error("Error accessing sorted hash map index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
 	return(R_NilValue);
 	}
-	
+
+if(xlength(data_list)!=shm.vec_count) {
+	mvl_free_sorted_hash_map(&shm);
+	error("Number of vectors (columns) does not match - original index used %lld vectors", shm.vec_count);
+	return(R_NilValue);
+	}
+
 switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	case REALSXP:
 	case INTSXP:
@@ -8339,7 +8345,13 @@ if((err=mvl_load_sorted_hash_map_index(libraries[index_idx].ctx, MVL_CONTEXT_DAT
 	error("Error accessing sorted hash map index (%d): %s", err, mvl_strerror(libraries[index_idx].ctx));
 	return(R_NilValue);
 	}
-	
+
+if(xlength(data_list)!=shm.vec_count) {
+	mvl_free_sorted_hash_map(&shm);
+	error("Number of vectors (columns) does not match - original index used %lld vectors", shm.vec_count);
+	return(R_NilValue);
+	}
+
 switch(TYPEOF(VECTOR_ELT(data_list, 0))) {
 	case REALSXP:
 	case INTSXP:

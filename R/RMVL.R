@@ -1278,7 +1278,7 @@ make_mvl_object<-function(MVLHANDLE, offset) {
 	object_class<-L[["metadata"]][["class"]]
 	if(any(object_class=="data.frame")) {
 		L[["bracket_dispatch"]]<-1
-		} else 
+		} else
 	if(any(object_class=="logical")) {
 		L[["values_fixup"]]<-1
 		if(any(object_class %in% c("array", "matrix"))) {
@@ -1919,7 +1919,7 @@ print.MVL_INDEX<-function(x, ...) {
 	
 	if(index_type==1) {
 		vec_types<-unlist(mvl2R(obj2["vec_types"]))
-		cat("MVL_INDEX(extent index using ", length(vec_types), " column", ifelse(length(vec_types)>1, "s", ""), 
+		cat("MVL_INDEX(extent index using ", length(vec_types), " column", ifelse(length(vec_types)>1, "s", ""),
 			": ", paste(unlist(lapply(vec_types, mvl_type_name)), collapse=","),
 			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
 			")\n", sep="")
@@ -1935,8 +1935,10 @@ print.MVL_INDEX<-function(x, ...) {
 	if(index_type==3) {
 		key_bits<-unlist(mvl2R(obj2["key_bits"]))
 		check_bits<-unlist(mvl2R(obj2["check_bits"]))
+		vec_types<-unlist(mvl2R(obj2["vec_types"]))
 		cat("MVL_INDEX(sorted_hash_index using ",
-			key_bits, " key bit",ifelse(key_bits>1, "s", ""),
+			length(vec_types), " column", ifelse(length(vec_types)>1, "s", ""),
+			", ", key_bits, " key bit",ifelse(key_bits>1, "s", ""),
 			", ", check_bits, " check bit", ifelse(key_bits>1, "s", ""),
 			ifelse(length(flags)>0, ", ", " "), paste(flags, collapse=" "),
 			")\n", sep="")
@@ -1984,7 +1986,9 @@ print.MVL_INDEX<-function(x, ...) {
 #'
 mvl_index_lapply<-function(index, data_list, fn) {
 	if(inherits(data_list, "MVL_OBJECT"))data_list<-mvl_read_object(data_list, (unclass(data_list))[["offset"]], recurse=FALSE, raw=FALSE, ref=TRUE)
+	if(is.null(index)){stop("Index parameter is NULL. Possible error in index name?")}
 	index_type<-mvl2R(index["index_type"])
+	if(is.null(index_type)){stop("Invalid index. Possible error in index name?")}
 	if(index_type==1) {
 		if(missing(data_list))
 			L<-.Call(extent_index_scan, index, fn, new.env())
