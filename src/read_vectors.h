@@ -654,7 +654,7 @@ for(i=0;i<xlength(offsets);i++) {
 			v=PROTECT(allocVector(REALSXP, N));
 			pd=REAL(v);
 			long long *pi64=(long long *)pd;
-			INDEX_LOOP(pi64[j]=mvl_vector_data_int64(vec)[j0], pd[j]=NA_REAL);
+			INDEX_LOOP(pi64[j]=mvl_vector_data_int64(vec)[j0], pi64[j]=RMVL_NA_integer64);
 			Rf_classgets(v, PROTECT(Rf_mkString("integer64")));
 			SET_VECTOR_ELT(ans, i, v);
 			UNPROTECT(2);

@@ -22,6 +22,8 @@
 #define ftell _ftelli64
 #endif
 
+#define RMVL_NA_integer64  (1LL<<63)
+
 static inline SEXP mkCharU(unsigned char *s)
 {
 return(mkChar((char *)s));
@@ -616,19 +618,28 @@ switch(TYPEOF(indices)) {
 //				memcpy(v_idx, mvl_vector_data_offset(vec), N*sizeof(*v_idx));
 				break;
 			case LIBMVL_VECTOR_INT32:
-				for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=mvl_vector_data_int32(vec)[m]-1;
+				for(LIBMVL_OFFSET64 m=0;m<N;m++) {
+					int a=mvl_vector_data_int32(vec)[m];
+					v_idx[m]=(a==NA_INTEGER || a<1)? ~(LIBMVL_OFFSET64)0 : a-1;
+					}
 				break;
 			case LIBMVL_VECTOR_INT64:
-				for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=mvl_vector_data_int64(vec)[m]-1;
+				for(LIBMVL_OFFSET64 m=0;m<N;m++) {
+					long long int a=mvl_vector_data_int64(vec)[m];
+					v_idx[m]=(a==RMVL_NA_integer64 || a<1)? ~(LIBMVL_OFFSET64)0 : a-1;
+					}
 				break;
 			case LIBMVL_VECTOR_DOUBLE:
 				for(LIBMVL_OFFSET64 m=0;m<N;m++) {
 					double a=mvl_vector_data_double(vec)[m];
-					v_idx[m]=isfinite(a) ? (LIBMVL_OFFSET64) (a-1.0) : ~(LIBMVL_OFFSET64)0;
+					v_idx[m]=!isfinite(a) || (a<1.0) || (a==NA_REAL) ? ~(LIBMVL_OFFSET64)0 : (LIBMVL_OFFSET64) (a-1.0) ;
 					}
 				break;
 			case LIBMVL_VECTOR_FLOAT:
-				for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=mvl_vector_data_float(vec)[m]-1;
+				for(LIBMVL_OFFSET64 m=0;m<N;m++) {
+					float a=mvl_vector_data_float(vec)[m];
+					v_idx[m]=!isfinite(a) || (a<1.0) ? ~(LIBMVL_OFFSET64)0 : (LIBMVL_OFFSET64) (a-1.0) ;
+					}
 				break;
 			default:
 				free(v_idx);
@@ -645,7 +656,10 @@ switch(TYPEOF(indices)) {
 			return(-4);
 			}
 		pd=REAL(indices);
-		for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=pd[m]-1;
+		for(LIBMVL_OFFSET64 m=0;m<N;m++) {
+			double a=pd[m];
+			v_idx[m]=!isfinite(a) || (a<1.0) || (a==NA_REAL) ? ~(LIBMVL_OFFSET64)0 : (LIBMVL_OFFSET64) (a-1.0) ;
+			}
 		break;
 	case INTSXP:
 		N=xlength(indices);
@@ -655,7 +669,10 @@ switch(TYPEOF(indices)) {
 			return(-5);
 			}
 		pi=INTEGER(indices);
-		for(LIBMVL_OFFSET64 m=0;m<N;m++)v_idx[m]=pi[m]-1;
+		for(LIBMVL_OFFSET64 m=0;m<N;m++) {
+			int a=pi[m];
+			v_idx[m]=(a==NA_INTEGER || a<1)? ~(LIBMVL_OFFSET64)0 : a-1;
+			}
 		break;
 	case LGLSXP:
 		N=xlength(indices);
@@ -5712,14 +5729,22 @@ switch(TYPEOF(sexp)) {
 		switch(expected_type) {
 			case LIBMVL_VECTOR_INT32:
 			case LIBMVL_VECTOR_INT64:
-				for(LIBMVL_OFFSET64 i=i0;i<i1;i++) {
-					dd=floor(pd[i]);
-					if(dd!=pd[i] && warn_once) {
-						warn_once=0;
-						warning("numeric() values are not integer when quering integer vector, this warning is only issued once");
+				if(Rf_inherits(sexp, "integer64")) {
+					long long int *pi64=(long long int *)pd;
+					for(LIBMVL_OFFSET64 i=i0;i<i1;i++) {
+						out[i-i0]=mvl_accumulate_int64_hash64(out[i-i0], &(pi64[i]), 1);
 						}
-					da=dd;
-					out[i-i0]=mvl_accumulate_int64_hash64(out[i-i0], &(da), 1);
+					
+					} else {
+					for(LIBMVL_OFFSET64 i=i0;i<i1;i++) {
+						dd=floor(pd[i]);
+						if(dd!=pd[i] && warn_once) {
+							warn_once=0;
+							warning("numeric() values are not integer when quering integer vector, this warning is only issued once");
+							}
+						da=dd;
+						out[i-i0]=mvl_accumulate_int64_hash64(out[i-i0], &(da), 1);
+						}
 					}
 				break;
 			case LIBMVL_VECTOR_FLOAT:
